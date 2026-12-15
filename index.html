@@ -2142,22 +2142,85 @@
 
   function selectPosCategory(cat) { activePosCategory = cat; initPosUI(); }
 
- function renderPosMenu() {
+ function getCategoryArabicTitle(catName) {
+    const k = String(catName || '').trim().toLowerCase();
+    const map = {
+      'all menu': 'جميع القائمة',
+      'chapati': 'شباتي',
+      'cold drinks': 'مشروبات باردة',
+      'hot drinks': 'مشروبات ساخنة',
+      'desserts': 'حلى',
+      'french fries': 'بطاطس مقلية'
+    };
+    return map[k] || '';
+  }
+
+  function getCategoryCardImage(catName, items) {
+    const target = String(catName || '').trim().toLowerCase();
+    const directMapImg = getItemImageUrl('cat:' + target, catName, '');
+    if (directMapImg) return directMapImg;
+
+    const matchedItem = (items || []).find(function(it) {
+      return String(it.category || '').trim().toLowerCase() === target && it.image;
+    });
+    return matchedItem ? matchedItem.image : '';
+  }
+
+  function selectPosCategoryCard(catName) {
+    activePosCategory = catName || 'ALL';
+    renderPosMenu();
+  }
+
+  function renderPosMenu() {
     const searchEl = document.getElementById('posSearch');
     const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
     const gridEl = document.getElementById('posMenuGrid');
     if (!gridEl) return;
 
+    const items = getNormalizedMenuItems();
     const catVal = String(activePosCategory || '').trim();
     const hasSelectedCategory = catVal && catVal.toUpperCase() !== 'ALL' && catVal.toUpperCase() !== 'ALL MENU';
 
-    // Show only categories on initial load until a specific category is tapped or user searches
+    const catSidebar = document.querySelector('[class*="categor"], [id*="categor"], .categories, .pos-categories');
+    if (catSidebar && catSidebar.id !== 'posMenuGrid') {
+      catSidebar.style.display = 'none';
+    }
+
     if (!hasSelectedCategory && !q) {
-      gridEl.innerHTML = '<div style="grid-column:1/-1; text-align:center; color:#475569; padding:36px 16px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:14px; font-size:16px; font-weight:600;">Select a category on the left to view items</div>';
+      const catNames = [];
+      items.forEach(function(it) {
+        const c = String(it.category || '').trim();
+        if (c && catNames.indexOf(c) === -1) catNames.push(c);
+      });
+
+      if (!catNames.length) {
+        gridEl.innerHTML = '<div style="grid-column:1/-1; text-align:center; color:#64748b; padding:30px;">No categories found</div>';
+        return;
+      }
+
+      gridEl.innerHTML = catNames.map(function(cat) {
+        const imgUrl = getCategoryCardImage(cat, items);
+        const fallbackIcon = getCategoryIcon(cat);
+        const arTitle = getCategoryArabicTitle(cat);
+        const thumbHtml = imgUrl
+          ? '<img class="tc-thumb-img" src="' + escapeHtml(imgUrl) + '" alt="' + escapeHtml(cat) + '" onerror="this.style.display=\'none\'; if(this.nextElementSibling) this.nextElementSibling.style.display=\'inline-flex\';"><span class="tc-icon" style="display:none; align-items:center; justify-content:center;">' + fallbackIcon + '</span>'
+          : '<span class="tc-icon">' + fallbackIcon + '</span>';
+
+        const arHtml = arTitle
+          ? '<div class="tc-name-ar" dir="rtl">' + escapeHtml(arTitle) + '</div>'
+          : '';
+
+        return '<button type="button" class="touch-card" onclick="selectPosCategoryCard(\'' + escapeHtml(cat) + '\')">' +
+          '<div>' +
+            '<div class="tc-thumb-wrap">' + thumbHtml + '</div>' +
+            '<div class="tc-name">' + escapeHtml(cat) + '</div>' +
+            arHtml +
+          '</div>' +
+        '</button>';
+      }).join('');
       return;
     }
 
-    const items = getNormalizedMenuItems();
     const list = items.filter(function(item) {
       const catMatch = !hasSelectedCategory ||
         item.category.toLowerCase() === catVal.toLowerCase();
@@ -2168,7 +2231,14 @@
       return catMatch && searchMatch;
     });
 
-    gridEl.innerHTML = list.length ? list.map(function(item) {
+    const backBtnHtml = hasSelectedCategory
+      ? '<div style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">' +
+          '<button type="button" onclick="selectPosCategoryCard(\'ALL\')" style="padding:7px 14px; border-radius:9px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:700; cursor:pointer;">← Categories</button>' +
+          '<div style="font-weight:800; color:#0f172a;">' + escapeHtml(catVal) + '</div>' +
+        '</div>'
+      : '';
+
+    const cardsHtml = list.length ? list.map(function(item) {
       const fallbackIcon = getCategoryIcon(item.category);
       const thumbHtml = item.image
         ? '<img class="tc-thumb-img" src="' + escapeHtml(item.image) + '" alt="' + escapeHtml(item.name) + '" onerror="this.style.display=\'none\'; if(this.nextElementSibling) this.nextElementSibling.style.display=\'inline-flex\';"><span class="tc-icon" style="display:none; align-items:center; justify-content:center;">' + fallbackIcon + '</span>'
@@ -2188,6 +2258,8 @@
         '<div class="tc-price">' + item.price.toFixed(2) + ' SAR</div>' +
       '</button>';
     }).join('') : '<div style="grid-column:1/-1; text-align:center; color:#64748b; padding:30px;">No menu items found</div>';
+
+    gridEl.innerHTML = backBtnHtml + cardsHtml;
   }
   function setOrderType(type) {
     const cleanType = String(type || 'Takeaway').trim();
