@@ -8,24 +8,53 @@
   <link rel="icon" type="image/jpeg" href="./hazzat%20logo%203d.jpeg">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@500;700&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; font-family: 'Inter', 'Noto Naskh Arabic', sans-serif; }
-    html, body { margin: 0; padding: 0; height: 100%; background: #f0fdf4; color: #0f172a; }
+    * { box-sizing: border-box; font-family: 'Inter', 'Noto Naskh Arabic', sans-serif; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; min-height: 100%; height: 100%; background: #f0fdf4; color: #0f172a; overscroll-behavior-y: none; }
 
-    .app-shell { display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden; }
+    .app-shell { display: flex; flex-direction: column; min-height: 100vh; height: 100dvh; width: 100%; overflow: hidden; }
     .topbar {
       background: #ffffff; color: #052e16; padding: 10px 16px;
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
       border-bottom: 2px solid #22c55e; flex-shrink: 0; flex-wrap: wrap;
       box-shadow: 0 2px 10px rgba(5, 46, 22, 0.06);
     }
-    .brand-box { display: flex; align-items: center; gap: 10px; }
-    .brand-title { font-size: 16px; font-weight: 800; margin: 0; letter-spacing: -0.2px; color: #052e16; }
-    .brand-sub { font-size: 11px; color: #15803d; margin: 0; font-weight: 600; }
+    .view-section { display: none; flex: 1; overflow: hidden; min-height: 0; }
+    .view-section.active { display: flex; }
 
-    .main-nav { display: flex; gap: 6px; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 4px; border-radius: 10px; flex-wrap: wrap; }
-    .main-nav-btn {
-      border: none; background: transparent; color: #14532d; padding: 8px 14px;
-      border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.15s;
+    .pos-container { display: flex; width: 100%; height: 100%; overflow: hidden; background: #dcfce7; min-height: 0; }
+    .pos-left-rail {
+      width: 196px; background: #ffffff; border-right: 1px solid #bbf7d0;
+      display: flex; flex-direction: column; padding: 12px; gap: 8px; overflow-y: auto; -webkit-overflow-scrolling: touch; flex-shrink: 0;
+    }
+    .rail-title { font-size: 11px; font-weight: 800; color: #15803d; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+    .cat-tile {
+      width: 100%; padding: 13px 12px; border-radius: 12px; border: 1.5px solid #bbf7d0;
+      background: #f8fafc; color: #0f172a; font-size: 13px; font-weight: 700;
+      text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.14s; min-height: 44px;
+    }
+    .cat-tile:hover { border-color: #16a34a; background: #dcfce7; color: #15803d; }
+    .cat-tile.active { background: #16a34a; color: #ffffff; border-color: #16a34a; box-shadow: 0 4px 12px rgba(22,163,74,0.25); }
+
+    .pos-center-area { flex: 1; display: flex; flex-direction: column; padding: 12px; overflow: hidden; min-width: 0; min-height: 0; }
+    .pos-toolbar {
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #ffffff;
+      padding: 10px 12px; border-radius: 12px; border: 1.5px solid #bbf7d0; margin-bottom: 12px; flex-shrink: 0;
+    }
+    .pos-toolbar select, .pos-toolbar input {
+      padding: 9px 12px; border: 1.5px solid #86efac; border-radius: 10px; font-size: 13px; background: #f0fdf4; color: #0f172a; min-height: 40px;
+    }
+    .pos-toolbar select:disabled { background: #dcfce7; color: #15803d; border-color: #4ade80; font-weight: 800; }
+    .pos-search-input { flex: 1; min-width: 160px; }
+
+    .pos-grid {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+      gap: 10px; align-content: start; padding-right: 4px;
+    }
+    .touch-card {
+      background: #ffffff; border: 1.5px solid #bbf7d0; border-radius: 14px; padding: 10px;
+      cursor: pointer; text-align: left; display: flex; flex-direction: column; justify-content: space-between;
+      min-height: 152px; transition: 0.12s; box-shadow: 0 2px 6px rgba(22,163,74,0.06); touch-action: manipulation;
     }
     .main-nav-btn:hover { color: #052e16; background: #dcfce7; }
     .main-nav-btn.active { background: #16a34a; color: #ffffff; }
@@ -113,8 +142,83 @@
     .tc-price { font-size: 14px; font-weight: 800; color: #16a34a; margin-top: 6px; }
 
     .pos-right-cart {
-      width: 390px; background: #ffffff; border-left: 1px solid #bbf7d0;
-      display: flex; flex-direction: column; padding: 10px 12px; overflow: hidden; flex-shrink: 0;
+      width: 390px; max-width: 42vw; background: #ffffff; border-left: 1px solid #bbf7d0;
+      display: flex; flex-direction: column; padding: 10px 12px; overflow: hidden; flex-shrink: 0; min-height: 0;
+    }
+    .cart-top {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 8px; border-bottom: 1.5px solid #bbf7d0; flex-shrink: 0;
+    }
+    .cart-top h3 { margin: 0; font-size: 14px; font-weight: 800; color: #0f172a; }
+
+    .order-meta-box {
+      background: #f0fdf4; border: 1.5px solid #bbf7d0; border-radius: 10px;
+      padding: 8px; margin-top: 8px; flex-shrink: 0;
+    }
+    .order-type-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-bottom: 6px; }
+    .ot-btn {
+      padding: 8px 4px; border-radius: 8px; border: 1.5px solid #86efac; background: #ffffff;
+      font-size: 11px; font-weight: 700; cursor: pointer; color: #0f172a; transition: 0.12s; min-height: 36px;
+    }
+    .ot-btn.active { background: #16a34a; color: #ffffff; border-color: #16a34a; }
+    .cart-note-input {
+      width: 100%; padding: 6px 9px; border: 1.5px solid #86efac; border-radius: 8px;
+      font-size: 11px; background: #ffffff; color: #0f172a;
+    }
+    .car-info-box {
+      display: none; margin-top: 6px; background: #dcfce7; border: 1px solid #4ade80;
+      border-radius: 8px; padding: 6px;
+    }
+    .car-info-box.open { display: block; }
+    .car-info-label { font-size: 10px; font-weight: 800; color: #15803d; margin-bottom: 3px; display: block; }
+
+    .cart-list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 0; min-height: 70px; }
+    .cart-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 6px; border-bottom: 1px dashed #bbf7d0;
+    }
+    .ci-thumb {
+      width: 36px; height: 36px; border-radius: 8px; object-fit: cover;
+      border: 1px solid #86efac; flex-shrink: 0; background: #dcfce7;
+    }
+    .ci-info { flex: 1; }
+    .ci-name { font-size: 12px; font-weight: 700; color: #0f172a; }
+    .ci-name-ar { font-family: 'Noto Naskh Arabic', sans-serif; font-size: 11px; color: #15803d; direction: rtl; text-align: left; }
+    .ci-sub { font-size: 11px; color: #64748b; }
+    .ci-controls { display: flex; align-items: center; gap: 5px; }
+    .q-btn {
+      width: 30px; height: 30px; border-radius: 8px; border: 1.5px solid #86efac;
+      background: #f0fdf4; color: #0f172a; font-weight: 800; font-size: 14px; cursor: pointer;
+    }
+    .q-btn:hover { border-color: #16a34a; background: #dcfce7; color: #15803d; }
+    .rm-btn {
+      width: 28px; height: 30px; border-radius: 8px; border: none;
+      background: #fee2e2; color: #991b1b; font-weight: 800; cursor: pointer;
+    }
+
+    .cart-footer { border-top: 1.5px solid #bbf7d0; padding-top: 8px; flex-shrink: 0; }
+    .disc-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .disc-row select, .disc-row input { padding: 6px 8px; border: 1.5px solid #86efac; border-radius: 8px; font-size: 12px; color: #0f172a; background: #f0fdf4; }
+    .pay-methods { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+    .pm-btn {
+      padding: 9px 4px; border-radius: 9px; border: 1.5px solid #86efac; background: #ffffff;
+      font-size: 11px; font-weight: 700; cursor: pointer; color: #0f172a; min-height: 38px;
+    }
+    .pm-btn.active { background: #052e16; color: #ffffff; border-color: #052e16; }
+
+    @media (max-width: 900px) {
+      .view-section.active { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+      .pos-container { flex-direction: column; height: auto; min-height: 100%; overflow: visible; }
+      .pos-left-rail {
+        width: 100%; flex-direction: row; align-items: center;
+        border-right: none; border-bottom: 1px solid #bbf7d0; padding: 8px 12px; overflow-x: auto; overflow-y: hidden;
+      }
+      .rail-title { display: none; }
+      .cat-tile { width: auto; white-space: nowrap; padding: 9px 12px; min-height: 38px; }
+      .pos-center-area { flex: none; overflow: visible; padding: 10px; }
+      .pos-grid { max-height: 48vh; }
+      .pos-right-cart { width: 100%; max-width: 100%; border-left: none; border-top: 2px solid #22c55e; overflow: visible; }
+      .cart-list { max-height: 220px; }
     }
     .cart-top {
       display: flex; justify-content: space-between; align-items: center;
@@ -426,8 +530,8 @@
           </div>
 
           <div class="pay-methods">
-            <button type="button" class="pm-btn active" id="pmCash" onclick="setPaymentMethod('Cash')">💵 Cash</button>
-            <button type="button" class="pm-btn" id="pmCard" onclick="setPaymentMethod('Card (Mada)')">💳 Mada</button>
+            <button type="button" class="pm-btn" id="pmCash" onclick="setPaymentMethod('Cash')">💵 Cash</button>
+            <button type="button" class="pm-btn active" id="pmCard" onclick="setPaymentMethod('Card (Mada)')">💳 Mada</button>
             <button type="button" class="pm-btn" id="pmSplit" onclick="setPaymentMethod('Split')">🔀 Split</button>
           </div>
 
@@ -862,7 +966,7 @@
   let activePosCategory = 'ALL';
   let cart = [];
   let orderType = 'Takeaway';
-  let paymentMethod = 'Cash';
+  let paymentMethod = 'Card (Mada)';
   let lastReportOrders = [];
   let pendingBackgroundSaves = 0;
   let bgBadgeTimer = null;
@@ -1852,6 +1956,7 @@
     setElValue('customerNotesInput', '');
     setElValue('driveThruCarInput', '');
     setOrderType('Takeaway');
+    setPaymentMethod('Card (Mada)');
     renderCart();
   }
 
@@ -3044,8 +3149,9 @@
   renderPendingQueueBanner();
   flushPendingQueue();
   applySavedTopbarLogo();
+  setPaymentMethod('Card (Mada)');
 
   if (typeof initApp === 'function') initApp();
 </script>
 </body>
-</html>
+</html></selection-tag>
