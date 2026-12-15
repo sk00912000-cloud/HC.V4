@@ -3424,14 +3424,7 @@
     URL.revokeObjectURL(url);
   }
 
-  renderPendingQueueBanner();
-  flushPendingQueue();
-  applySavedTopbarLogo();
-  setPaymentMethod('Card (Mada)');
-
-  if (typeof initApp === 'function') initApp();
-</script>
-  renderPendingQueueBanner();
+renderPendingQueueBanner();
   flushPendingQueue();
   applySavedTopbarLogo();
   setPaymentMethod('Card (Mada)');
@@ -3505,7 +3498,6 @@
     }
     return s;
   }
-
   function findStoredImageForName(itemName) {
     const target = String(itemName || "").trim().toLowerCase();
     if (!target) return "";
