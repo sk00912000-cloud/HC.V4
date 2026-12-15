@@ -3431,5 +3431,169 @@
 
   if (typeof initApp === 'function') initApp();
 </script>
+  renderPendingQueueBanner();
+  flushPendingQueue();
+  applySavedTopbarLogo();
+  setPaymentMethod('Card (Mada)');
+
+  if (typeof initApp === 'function') initApp();
+</script>
+
+<style id="hc-ipad-pos-cards-style">
+  .hc-pos-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+    gap: 12px;
+    padding: 6px 0;
+  }
+
+  .hc-img-box {
+    width: 100%;
+    height: 96px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #f3f4f6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 6px;
+  }
+
+  .hc-img-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .hc-img-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #f0fdf4 0%, #f8fafc 100%);
+    color: #15803d;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 6px;
+    text-align: center;
+  }
+
+  @media (min-width: 768px) {
+    .hc-pos-menu-grid {
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 14px;
+    }
+
+    .hc-img-box {
+      height: 106px;
+    }
+  }
+</style>
+
+<script id="hc-ipad-pos-cards-script">
+(function() {
+  function toDirectDriveUrl(url) {
+    const s = String(url || "").trim();
+    if (!s) return "";
+    const m1 = s.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (m1 && m1[1]) return "https://drive.google.com/uc?export=view&id=" + m1[1];
+    const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (s.indexOf("drive.google.com") !== -1 && m2 && m2[1]) {
+      return "https://drive.google.com/uc?export=view&id=" + m2[1];
+    }
+    return s;
+  }
+
+  function findStoredImageForName(itemName) {
+    const target = String(itemName || "").trim().toLowerCase();
+    if (!target) return "";
+
+    try {
+      const map1 = JSON.parse(localStorage.getItem("hc_menu_images_map") || "{}");
+      if (map1 && map1[target]) return toDirectDriveUrl(map1[target]);
+    } catch (e) {}
+
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        const raw = localStorage.getItem(k);
+        if (!raw) continue;
+        if (k.toLowerCase().indexOf("image") !== -1 || k.toLowerCase().indexOf("menu") !== -1 || k.toLowerCase().indexOf("pos") !== -1) {
+          if (raw.startsWith("data:image/") && k.toLowerCase().indexOf(target) !== -1) {
+            return raw;
+          }
+          if (raw.startsWith("{") || raw.startsWith("[")) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed[target]) {
+              const val = parsed[target];
+              if (typeof val === "string") return toDirectDriveUrl(val);
+              if (val && typeof val === "object" && (val.image || val.imageUrl || val.localImage)) {
+                return toDirectDriveUrl(val.image || val.imageUrl || val.localImage);
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {}
+
+    return "";
+  }
+
+  function enhanceCardsLayoutAndImages() {
+    const candidates = document.querySelectorAll('[class*="menu"] [class*="card"], [class*="item-card"], [class*="product-card"], .menu-grid > div, .pos-items > div');
+    candidates.forEach(function(card) {
+      if (card.closest("header, nav, .cart, #cart, [class*='cart'], [class*='order']")) return;
+      const text = (card.innerText || "").trim();
+      if (!text || text.indexOf("SAR") === -1) return;
+
+      const lines = text.split("\n").map(function(l) { return l.trim(); }).filter(Boolean);
+      const itemName = lines[0] || "";
+      if (!itemName) return;
+
+      card.style.borderRadius = "14px";
+      card.style.padding = "10px";
+
+      const titleEl = card.querySelector("h1, h2, h3, h4, strong, .name, .title, [class*='name'], [class*='title']");
+      if (titleEl) {
+        titleEl.style.fontSize = "16px";
+        titleEl.style.fontWeight = "700";
+        titleEl.style.lineHeight = "1.25";
+      }
+
+      const imgUrl = findStoredImageForName(itemName);
+      const existingImg = card.querySelector("img");
+      if (existingImg) {
+        existingImg.style.width = "100%";
+        existingImg.style.height = "96px";
+        existingImg.style.objectFit = "cover";
+        existingImg.style.borderRadius = "10px";
+        if (imgUrl && (!existingImg.getAttribute("src") || existingImg.getAttribute("src").indexOf("placeholder") !== -1)) {
+          existingImg.setAttribute("src", imgUrl);
+        }
+      } else if (imgUrl && !card.querySelector(".hc-img-box")) {
+        const box = document.createElement("div");
+        box.className = "hc-img-box";
+        const img = document.createElement("img");
+        img.src = imgUrl;
+        img.alt = itemName;
+        img.loading = "lazy";
+        img.onerror = function() {
+          box.innerHTML = '<div class="hc-img-fallback">' + itemName + "</div>";
+        };
+        box.appendChild(img);
+        card.insertBefore(box, card.firstChild);
+      }
+    });
+  }
+
+ enhanceCardsLayoutAndImages();
+  const observer = new MutationObserver(function() {
+    enhanceCardsLayoutAndImages();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
-</html></selection-tag>
+</html>
