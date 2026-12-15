@@ -1627,13 +1627,44 @@
     { name: 'Cashier 2', role: 'Cashier', pin: '2222' }
   ];
 
-  function getEffectiveCashierList() {
-    if (typeof cashierList !== 'undefined' && Array.isArray(cashierList) && cashierList.length > 0) {
-      return cashierList;
+ function getEffectiveCashierList() {
+    const rawList = (typeof cashierList !== 'undefined' && Array.isArray(cashierList)) ? cashierList : [];
+    const cleaned = rawList.filter(function(u) {
+      return u && String(u.name || '').trim() !== '';
+    });
+
+    const hasAnyCashierRole = cleaned.some(function(u) {
+      return String(u.role || '').trim().toLowerCase() === 'cashier';
+    });
+
+    if (cleaned.length > 0 && hasAnyCashierRole) {
+      return cleaned;
     }
-    return POS_STAFF_USERS;
+
+    const merged = cleaned.slice();
+    POS_STAFF_USERS.forEach(function(fallbackUser) {
+      const exists = merged.some(function(existing) {
+        return String(existing.name || '').trim().toLowerCase() === String(fallbackUser.name || '').trim().toLowerCase();
+      });
+      if (!exists) {
+        merged.push(fallbackUser);
+      }
+    });
+
+    return merged.length > 0 ? merged : POS_STAFF_USERS;
   }
 
+  function getSelectedCashierAuth() {
+    const selEl = document.getElementById('loginCashierSelect');
+    const pinEl = document.getElementById('loginPinInput');
+    const opt = selEl && selEl.options[selEl.selectedIndex];
+    return {
+      name: opt ? opt.value : '',
+      role: (opt && opt.dataset.role) ? opt.dataset.role : 'Cashier',
+      expectedPin: (opt && opt.dataset.pin) ? opt.dataset.pin : '',
+      enteredPin: pinEl ? String(pinEl.value || '').trim() : ''
+    };
+  }
   function getSelectedCashierAuth() {
     const selEl = document.getElementById('loginCashierSelect');
     const pinEl = document.getElementById('loginPinInput');
