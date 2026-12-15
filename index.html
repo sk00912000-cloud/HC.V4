@@ -1553,6 +1553,12 @@
     if (v === 'menuAdmin' && typeof renderAdminMenuTable === 'function') renderAdminMenuTable();
   }
 
+ const POS_STAFF_USERS = [
+    { name: 'Admin', role: 'Admin', pin: '1234' },
+    { name: 'Cashier 1', role: 'Cashier', pin: '1111' },
+    { name: 'Cashier 2', role: 'Cashier', pin: '2222' }
+  ];
+
   function applyAppConfig(cfg) {
     if (!cfg) return;
     allProducts = cfg.products || [];
@@ -1573,7 +1579,17 @@
       try { localStorage.setItem(HC_TOPBAR_LOGO_KEY, cfg.brandLogo); } catch (e) {}
       applySavedTopbarLogo();
     }
-    cashierList = cfg.cashiers || [];
+    cashierList = Array.isArray(cfg.cashiers) ? cfg.cashiers.slice() : [];
+    if (Array.isArray(POS_STAFF_USERS) && POS_STAFF_USERS.length > 0) {
+      POS_STAFF_USERS.forEach(function(staff) {
+        const exists = cashierList.some(function(item) {
+          return item && String(item.name || '').trim().toLowerCase() === String(staff.name || '').trim().toLowerCase();
+        });
+        if (!exists) {
+          cashierList.push(staff);
+        }
+      });
+    }
 
     const branchEl = document.getElementById('branch');
     if (branchEl) {
@@ -1613,20 +1629,13 @@
     if (typeof onBranchChange === 'function') onBranchChange();
     if (typeof updateProducts === 'function') updateProducts();
     if (typeof initPosUI === 'function') initPosUI();
- if (typeof populateCashierDropdown === 'function') populateCashierDropdown();
+    if (typeof populateCashierDropdown === 'function') populateCashierDropdown();
 
     const menuAdminView = document.getElementById('viewMenuAdmin');
     if (menuAdminView && menuAdminView.classList.contains('active') && typeof renderAdminMenuTable === 'function') {
       renderAdminMenuTable();
     }
   }
-
-  const POS_STAFF_USERS = [
-    { name: 'Admin', role: 'Admin', pin: '1234' },
-    { name: 'Cashier 1', role: 'Cashier', pin: '1111' },
-    { name: 'Cashier 2', role: 'Cashier', pin: '2222' }
-  ];
-
   function getEffectiveCashierList() {
     const rawList = (typeof cashierList !== 'undefined' && Array.isArray(cashierList)) ? cashierList : [];
     const cleaned = rawList.filter(function(u) {
