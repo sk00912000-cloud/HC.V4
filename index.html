@@ -2427,43 +2427,14 @@ function hideLeftCategorySidebar() {
     updateSplitPreview();
 
     const hasOrder = Boolean(cart && cart.length > 0 && Number(totals.count || 0) > 0);
-    const cartContainer = (listEl && listEl.closest('.cart, #cart, [class*="cart"], [class*="order"]')) || document.body;
-    const payBtns = Array.from(cartContainer.querySelectorAll('button')).filter(function(btn) {
-      const txt = (btn.innerText || '').trim().toLowerCase();
-      return txt === 'pay' || txt.indexOf('pay & print') !== -1 || txt.indexOf('pay and print') !== -1 || txt.indexOf('pay ') === 0;
-    });
-    payBtns.forEach(function(btn) {
-      btn.style.display = hasOrder ? '' : 'none';
-    });
+    const payRowEl = document.querySelector('.action-pay-row');
+    const payOnlyBtn = document.querySelector('.btn-pay-only');
+    const payPrintBtn = document.querySelector('.btn-pay-print');
+
+    if (payRowEl) payRowEl.style.display = hasOrder ? '' : 'none';
+    if (payOnlyBtn) payOnlyBtn.style.display = hasOrder ? '' : 'none';
+    if (payPrintBtn) payPrintBtn.style.display = hasOrder ? '' : 'none';
   }
-  const hasOrder = Boolean(cart && cart.length > 0 && Number(totals.count || 0) > 0);
-
-    const allButtons = Array.from(document.querySelectorAll('button'));
-    allButtons.forEach(function(btn) {
-      const label = (btn.innerText || '').trim().toLowerCase().replace(/\s+/g, ' ');
-      if (
-        label === 'pay' ||
-        label === '✓ pay' ||
-        label.indexOf('pay & print') !== -1 ||
-        label.indexOf('pay and print') !== -1
-      ) {
-        btn.style.display = hasOrder ? '' : 'none';
-      }
-    });
-
-    const totalEl = document.getElementById('grandTotalText');
-    if (totalEl) {
-      let paySummaryRow = totalEl.closest('div, tr, section');
-      if (paySummaryRow && paySummaryRow.parentElement) {
-        const parentText = (paySummaryRow.parentElement.innerText || '').toLowerCase();
-        if (parentText.indexOf('subtotal') !== -1 && parentText.indexOf('total') !== -1) {
-          paySummaryRow = paySummaryRow.parentElement;
-        }
-      }
-      if (paySummaryRow && !paySummaryRow.querySelector('#cartItems')) {
-        paySummaryRow.style.display = hasOrder ? '' : 'none';
-      }
-    }
   function buildIsoTimestampForReceipt(dateStr, nowObj) {
     const dParts = (dateStr || '').split('-');
     const h = ('0' + nowObj.getHours()).slice(-2);
