@@ -1613,7 +1613,7 @@
     if (typeof onBranchChange === 'function') onBranchChange();
     if (typeof updateProducts === 'function') updateProducts();
     if (typeof initPosUI === 'function') initPosUI();
-    if (typeof populateCashierDropdown === 'function') populateCashierDropdown();
+ if (typeof populateCashierDropdown === 'function') populateCashierDropdown();
 
     const menuAdminView = document.getElementById('viewMenuAdmin');
     if (menuAdminView && menuAdminView.classList.contains('active') && typeof renderAdminMenuTable === 'function') {
@@ -1627,7 +1627,7 @@
     { name: 'Cashier 2', role: 'Cashier', pin: '2222' }
   ];
 
- function getEffectiveCashierList() {
+  function getEffectiveCashierList() {
     const rawList = (typeof cashierList !== 'undefined' && Array.isArray(cashierList)) ? cashierList : [];
     const cleaned = rawList.filter(function(u) {
       return u && String(u.name || '').trim() !== '';
@@ -1654,17 +1654,6 @@
     return merged.length > 0 ? merged : POS_STAFF_USERS;
   }
 
-  function getSelectedCashierAuth() {
-    const selEl = document.getElementById('loginCashierSelect');
-    const pinEl = document.getElementById('loginPinInput');
-    const opt = selEl && selEl.options[selEl.selectedIndex];
-    return {
-      name: opt ? opt.value : '',
-      role: (opt && opt.dataset.role) ? opt.dataset.role : 'Cashier',
-      expectedPin: (opt && opt.dataset.pin) ? opt.dataset.pin : '',
-      enteredPin: pinEl ? String(pinEl.value || '').trim() : ''
-    };
-  }
   function getSelectedCashierAuth() {
     const selEl = document.getElementById('loginCashierSelect');
     const pinEl = document.getElementById('loginPinInput');
@@ -1920,6 +1909,7 @@
       }
     }
   }
+
   async function buildFallbackShiftSummary(closingCashVal, shiftSnapshot) {
     const br = (shiftSnapshot && shiftSnapshot.branch) || getActivePosBranch();
     let ordersList = Array.isArray(lastReportOrders) ? lastReportOrders.slice() : [];
@@ -1962,7 +1952,6 @@
       } else {
         cashSales += tot;
       }
-
       if (Array.isArray(o.items) && o.items.length) {
         o.items.forEach(function(it) {
           const k = String(it.name || 'Item').trim();
