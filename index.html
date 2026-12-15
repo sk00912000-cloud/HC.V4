@@ -2171,20 +2171,46 @@
     renderPosMenu();
   }
 
+function hideLeftCategorySidebar() {
+    const catHeading = Array.from(document.querySelectorAll('h1, h2, h3, h4, div, span, p, label')).find(function(el) {
+      const t = (el.textContent || '').trim().toUpperCase();
+      return t === 'CATEGORIES' && el.offsetWidth > 0 && el.offsetHeight > 0;
+    });
+
+    if (catHeading) {
+      let panel = catHeading.closest('aside, section, div');
+      while (panel && panel.parentElement && panel.parentElement !== document.body) {
+        const parentStyle = window.getComputedStyle(panel.parentElement);
+        const isRowLayout = parentStyle.display === 'flex' || parentStyle.display === 'grid';
+        const containsMenuGrid = panel.parentElement.querySelector('#posMenuGrid') !== null;
+        if (isRowLayout && containsMenuGrid) {
+          break;
+        }
+        panel = panel.parentElement;
+      }
+      if (panel && !panel.querySelector('#posMenuGrid')) {
+        panel.style.display = 'none';
+        return;
+      }
+    }
+
+    const fallbackSidebar = document.querySelector('.categories-sidebar, .pos-categories, [class*="sidebar"]');
+    if (fallbackSidebar && !fallbackSidebar.querySelector('#posMenuGrid')) {
+      fallbackSidebar.style.display = 'none';
+    }
+  }
+
   function renderPosMenu() {
     const searchEl = document.getElementById('posSearch');
     const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
     const gridEl = document.getElementById('posMenuGrid');
     if (!gridEl) return;
 
+    hideLeftCategorySidebar();
+
     const items = getNormalizedMenuItems();
     const catVal = String(activePosCategory || '').trim();
     const hasSelectedCategory = catVal && catVal.toUpperCase() !== 'ALL' && catVal.toUpperCase() !== 'ALL MENU';
-
-    const catSidebar = document.querySelector('[class*="categor"], [id*="categor"], .categories, .pos-categories');
-    if (catSidebar && catSidebar.id !== 'posMenuGrid') {
-      catSidebar.style.display = 'none';
-    }
 
     if (!hasSelectedCategory && !q) {
       const catNames = [];
