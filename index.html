@@ -1621,6 +1621,31 @@
     }
   }
 
+  const POS_STAFF_USERS = [
+    { name: 'Admin', role: 'Admin', pin: '1234' },
+    { name: 'Cashier 1', role: 'Cashier', pin: '1111' },
+    { name: 'Cashier 2', role: 'Cashier', pin: '2222' }
+  ];
+
+  function getEffectiveCashierList() {
+    if (typeof cashierList !== 'undefined' && Array.isArray(cashierList) && cashierList.length > 0) {
+      return cashierList;
+    }
+    return POS_STAFF_USERS;
+  }
+
+  function getSelectedCashierAuth() {
+    const selEl = document.getElementById('loginCashierSelect');
+    const pinEl = document.getElementById('loginPinInput');
+    const opt = selEl && selEl.options[selEl.selectedIndex];
+    return {
+      name: opt ? opt.value : '',
+      role: (opt && opt.dataset.role) ? opt.dataset.role : 'Cashier',
+      expectedPin: (opt && opt.dataset.pin) ? opt.dataset.pin : '',
+      enteredPin: pinEl ? String(pinEl.value || '').trim() : ''
+    };
+  }
+
   async function initApp() {
     updateCashierBadge();
     const cachedCfg = readCache(CACHE_KEYS.APP_CFG);
@@ -1631,6 +1656,7 @@
       writeCache(CACHE_KEYS.APP_CFG, cfg);
       applyAppConfig(cfg);
       await refreshActiveShift();
+      populateCashierDropdown();
       if (!currentCashier) openCashierLoginModal();
     } catch (e) {
       setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Init error'));
@@ -1657,8 +1683,14 @@
   function populateCashierDropdown() {
     const selEl = document.getElementById('loginCashierSelect');
     if (!selEl) return;
-    selEl.innerHTML = (cashierList || []).map(function(c) {
-      return '<option value="' + escapeHtml(c.name) + '">' + escapeHtml(c.name) + ' (' + escapeHtml(c.role) + ')</option>';
+    const list = getEffectiveCashierList();
+    selEl.innerHTML = list.map(function(c) {
+      const cName = String((c && c.name) || '').trim();
+      const cRole = String((c && c.role) || 'Cashier').trim();
+      const cPin = String((c && c.pin) || '').trim();
+      return '<option value="' + escapeHtml(cName) + '" data-role="' + escapeHtml(cRole) + '" data-pin="' + escapeHtml(cPin) + '">' +
+        escapeHtml(cName) + ' (' + escapeHtml(cRole) + ')' +
+        '</option>';
     }).join('');
   }
 
@@ -1857,7 +1889,6 @@
       }
     }
   }
-
   async function buildFallbackShiftSummary(closingCashVal, shiftSnapshot) {
     const br = (shiftSnapshot && shiftSnapshot.branch) || getActivePosBranch();
     let ordersList = Array.isArray(lastReportOrders) ? lastReportOrders.slice() : [];
@@ -2680,9 +2711,39 @@ function renderCart() {
     const posDateEl = document.getElementById('posDate');
     const dateVal = (posDateEl && posDateEl.value) ? posDateEl.value : todayIso;
     const timeStr = nowObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    const cupDeductionsMap = {};
     const snapItems = cart.map(function(c) {
-      return { id: c.id, name: c.name.trim(), nameAr: c.nameAr || '', qty: c.qty, price: c.price, total: Number((c.price * c.qty).toFixed(2)) };
+      const itemCups = (typeof resolveOrderCupDeductions === 'function')
+        ? resolveOrderCupDeductions(c, { customerNote: customerNote, orderType: orderType })
+        : [];
+
+      itemCups.forEach(function(cup) {
+        const key = cup.productName;
+        if (!cupDeductionsMap[key]) {
+          cupDeductionsMap[key] = {
+            productName: cup.productName,
+            deductQty: 0,
+            unit: cup.unit || 'Pcs'
+          };
+        }
+        cupDeductionsMap[key].deductQty = Number((cupDeductionsMap[key].deductQty + Number(cup.deductQty || 0)).toFixed(4));
+      });
+
+      return {
+        id: c.id,
+        name: c.name.trim(),
+        nameAr: c.nameAr || '',
+        qty: c.qty,
+        price: c.price,
+        total: Number((c.price * c.qty).toFixed(2)),
+        cupDeductions: itemCups
+      };
     });
+    const cupDeductions = Object.keys(cupDeductionsMap).map(function(k) {
+      return cupDeductionsMap[k];
+    });
+
     const receiptPayload = {
       orderId: tempOrderId,
       date: dateVal,
@@ -2694,6 +2755,7 @@ function renderCart() {
       customerNote: customerNote,
       carInfo: carInfo,
       items: snapItems,
+      cupDeductions: cupDeductions,
       subtotal: totals.subtotal,
       discount: totals.discount,
       taxableAmount: totals.taxableAmount,
@@ -2712,6 +2774,7 @@ function renderCart() {
       customerNote: customerNote,
       carInfo: carInfo,
       items: snapItems,
+      cupDeductions: cupDeductions,
       subtotal: totals.subtotal,
       discount: totals.discount,
       total: totals.grandTotal,
@@ -2745,7 +2808,6 @@ function renderCart() {
       }
     });
   }
-
   function setElText(id, text) {
     const el = document.getElementById(id);
     if (el) el.innerText = text;
@@ -3833,6 +3895,109 @@ renderPendingQueueBanner();
   });
   observer.observe(document.body, { childList: true, subtree: true });
 })();
+  function resolveOrderCupDeductions(item, orderContext) {
+    const qtySold = Number((item && item.qty) || 0);
+    if (!qtySold || qtySold <= 0) return [];
+
+    const ctx = orderContext || {};
+    const itemName = String((item && item.name) || '').trim().toLowerCase();
+    const itemNote = String((item && (item.note || item.modifier || item.cupType)) || '').trim().toLowerCase();
+    const orderNote = String(ctx.customerNote || '').trim().toLowerCase();
+    const addons = Array.isArray(item && item.addons) ? item.addons : [];
+    const addonText = addons
+      .map(function(a) {
+        return typeof a === 'string' ? a : String((a && (a.name || a.title || a.label)) || '');
+      })
+      .join(' ')
+      .toLowerCase();
+
+    const combinedText = [itemName, itemNote, orderNote, addonText].join(' ');
+    const isKarakOrTea = itemName.indexOf('karak') !== -1 || itemName.indexOf('tea') !== -1;
+
+    // 1. Glass Cup যুক্ত হলে শুধু Glass Cup Logo 1*48 কাটবে (ডিফল্ট Paper Cup কাটবে না)
+    if (combinedText.indexOf('glass cup') !== -1 || combinedText.indexOf('glass') !== -1) {
+      return [{
+        productName: 'Glass Cup Logo 1*48',
+        deductQty: qtySold,
+        unit: 'Pcs'
+      }];
+    }
+
+    // 2. Bokor Cup যুক্ত হলে শুধু Bokor Cup কাটবে (ডিফল্ট Paper Cup কাটবে না)
+    if (combinedText.indexOf('bokor cup') !== -1 || combinedText.indexOf('bokor') !== -1) {
+      return [{
+        productName: 'Bokor Cup',
+        deductQty: qtySold,
+        unit: 'Pcs'
+      }];
+    }
+
+    // 3. কোনো Glass বা Bokor Cup না থাকলে Karak / Tea-এর জন্য ডিফল্ট Paper Cup Medium/Karak 9oz কাটবে
+    if (isKarakOrTea) {
+      return [{
+        productName: 'Paper Cup Medium/Karak 9oz',
+        deductQty: qtySold,
+        unit: 'Pcs'
+      }];
+    }
+
+    return [];
+  }
+  function submitProductWaste(wasteEntry) {
+    const entry = wasteEntry || {};
+    const productName = String(entry.productName || '').trim();
+    const qty = Number(entry.qty || 0);
+    const unit = String(entry.unit || 'Pcs').trim();
+    const reason = String(entry.reason || '').trim();
+    const br = (typeof getActivePosBranch === 'function') ? getActivePosBranch() : '';
+    const cashierName = (typeof currentCashier !== 'undefined' && currentCashier) ? currentCashier.name : '';
+    const shiftIdVal = (typeof activeShift !== 'undefined' && activeShift) ? (activeShift.shiftId || '') : '';
+
+    if (!productName) {
+      return Promise.reject(new Error('Product name is required'));
+    }
+    if (!qty || qty <= 0) {
+      return Promise.reject(new Error('Waste quantity must be greater than 0'));
+    }
+
+    const nowObj = new Date();
+    const wasteId = 'WST-' + nowObj.getFullYear().toString().slice(-2) +
+      ('0' + (nowObj.getMonth() + 1)).slice(-2) +
+      ('0' + nowObj.getDate()).slice(-2) + '-' +
+      nowObj.getTime().toString().slice(-4);
+
+    const wastePayload = {
+      wasteId: wasteId,
+      date: (typeof todayIso !== 'undefined') ? todayIso : nowObj.toISOString().slice(0, 10),
+      branch: br,
+      cashier: cashierName,
+      shiftId: shiftIdVal,
+      productName: productName,
+      qty: qty,
+      unit: unit,
+      reason: reason
+    };
+
+    if (typeof setBgBadge === 'function') setBgBadge('saving', '⏳ Syncing waste...');
+
+    return callGasApi('createStockWaste', wastePayload)
+      .then(function(res) {
+        if (typeof setBgBadge === 'function') setBgBadge('saved', 'Waste Saved ✓');
+        try {
+          if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.DASH_STOCK) {
+            localStorage.removeItem(CACHE_KEYS.DASH_STOCK);
+          }
+        } catch (e) {}
+        return res;
+      })
+      .catch(function(err) {
+        if (typeof setBgBadge === 'function') setBgBadge('error', '⚠️ Sync failed');
+        if (typeof enqueuePendingAction === 'function') {
+          enqueuePendingAction('createStockWaste', wastePayload, 'Waste ' + wasteId);
+        }
+        throw err;
+      });
+  }
 </script>
 </body>
 </html>
