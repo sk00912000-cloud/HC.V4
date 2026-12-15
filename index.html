@@ -3487,6 +3487,9 @@ renderPendingQueueBanner();
 
 <script id="hc-ipad-pos-cards-script">
 (function() {
+  let categoryPicked = false;
+  let promptBox = null;
+
   function toDirectDriveUrl(url) {
     const s = String(url || "").trim();
     if (!s) return "";
@@ -3498,6 +3501,7 @@ renderPendingQueueBanner();
     }
     return s;
   }
+
   function findStoredImageForName(itemName) {
     const target = String(itemName || "").trim().toLowerCase();
     if (!target) return "";
@@ -3533,10 +3537,128 @@ renderPendingQueueBanner();
     return "";
   }
 
+  function getMenuContainer() {
+    const sampleCard = document.querySelector('[class*="menu"] [class*="card"], [class*="item-card"], [class*="product-card"], .menu-grid > div, .pos-items > div');
+    if (sampleCard && sampleCard.parentElement) {
+      return sampleCard.parentElement;
+    }
+    return null;
+  }
+
+  function ensurePromptBox(container) {
+    if (!container) return null;
+    if (!promptBox) {
+      promptBox = document.createElement("div");
+      promptBox.id = "hc-select-category-prompt";
+      promptBox.style.cssText = [
+        "padding: 36px 20px",
+        "margin: 12px 0",
+        "border-radius: 14px",
+        "border: 1px dashed #cbd5e1",
+        "background: #f8fafc",
+        "color: #334155",
+        "text-align: center",
+        "font-size: 18px",
+        "font-weight: 700"
+      ].join(";");
+      promptBox.textContent = "Tap a category on the left to view items";
+    }
+    if (promptBox.parentElement !== container) {
+      container.appendChild(promptBox);
+    }
+    return promptBox;
+  }
+
+  function updateItemsVisibility() {
+    const container = getMenuContainer();
+    if (!container) return;
+
+    const box = ensurePromptBox(container);
+    const children = Array.from(container.children);
+
+    if (!categoryPicked) {
+      children.forEach(function(child) {
+        if (child === box) {
+          child.style.display = "block";
+        } else {
+          child.style.display = "none";
+        }
+      });
+    } else {
+      children.forEach(function(child) {
+        if (child === box) {
+          child.style.display = "none";
+        } else {
+          child.style.display = "";
+        }
+      });
+    }
+  }
+
+  function bindCategoryButtons() {
+    const candidates = Array.from(document.querySelectorAll("button, [role='button'], div, span, a"));
+    candidates.forEach(function(el) {
+      if (el.getAttribute("data-hc-cat-listener") === "1") return;
+      if (el.closest("header, .cart, #cart, [class*='cart'], [class*='order'], [role='dialog']")) return;
+
+      const txt = (el.textContent || "").trim();
+      if (!txt || txt.length > 35 || txt.indexOf("SAR") !== -1) return;
+
+      const lower = txt.toLowerCase();
+      const knownCategories = ["all menu", "chapati", "cold drinks", "hot drinks", "desserts", "french fries"];
+      const isKnownCat = knownCategories.indexOf(lower) !== -1;
+      const isInsideCatSidebar = Boolean(el.closest('[class*="categor"], [id*="categor"], .categories'));
+
+      if (!isKnownCat && !isInsideCatSidebar) return;
+      if (lower.indexOf("sync") !== -1 || lower.indexOf("search") !== -1 || lower.indexOf("close") !== -1 || lower.indexOf("admin") !== -1 || lower.indexOf("logout") !== -1) {
+        return;
+      }
+
+      el.setAttribute("data-hc-cat-listener", "1");
+      el.addEventListener("click", function() {
+        categoryPicked = true;
+        setTimeout(updateItemsVisibility, 0);
+        setTimeout(updateItemsVisibility, 80);
+      });
+    });
+  }
+
+  function syncPayVisibilityWithCart() {
+    const cartPanel = document.querySelector('.cart, #cart, [class*="cart"], [class*="order"]');
+    if (!cartPanel) return;
+
+    const cartText = (cartPanel.innerText || "").toLowerCase();
+    const isEmpty =
+      cartText.indexOf("cart is empty") !== -1 ||
+      cartText.indexOf("current order (0)") !== -1 ||
+      (/\b0\.00\s*sar\b/.test(cartText) && !/[1-9]\d*\.\d{2}\s*sar/.test(cartText));
+
+    const payControls = Array.from(cartPanel.querySelectorAll("button, [role='button'], a, div")).filter(function(el) {
+      const t = (el.innerText || "").trim().toLowerCase();
+      if (!t || t.length > 45) return false;
+      return (
+        t === "pay" ||
+        t.indexOf("pay & print") !== -1 ||
+        t.indexOf("pay and print") !== -1 ||
+        t.indexOf("pay ") === 0
+      );
+    });
+
+    payControls.forEach(function(btn) {
+      if (btn === cartPanel || btn.contains(document.querySelector('[class*="menu"]'))) return;
+      btn.style.display = isEmpty ? "none" : "";
+    });
+  }
+
   function enhanceCardsLayoutAndImages() {
-    const candidates = document.querySelectorAll('[class*="menu"] [class*="card"], [class*="item-card"], [class*="product-card"], .menu-grid > div, .pos-items > div');
-    candidates.forEach(function(card) {
-      if (card.closest("header, nav, .cart, #cart, [class*='cart'], [class*='order']")) return;
+    const container = getMenuContainer();
+    if (!container) return;
+
+    const cards = Array.from(container.children).filter(function(el) {
+      return el !== promptBox;
+    });
+
+    cards.forEach(function(card) {
       const text = (card.innerText || "").trim();
       if (!text || text.indexOf("SAR") === -1) return;
 
@@ -3578,9 +3700,13 @@ renderPendingQueueBanner();
         card.insertBefore(box, card.firstChild);
       }
     });
+
+    bindCategoryButtons();
+    updateItemsVisibility();
+    syncPayVisibilityWithCart();
   }
 
- enhanceCardsLayoutAndImages();
+  enhanceCardsLayoutAndImages();
   const observer = new MutationObserver(function() {
     enhanceCardsLayoutAndImages();
   });
