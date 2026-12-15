@@ -2390,13 +2390,16 @@ function hideLeftCategorySidebar() {
     setElValue('splitCardPreview', Math.max(0, totals.grandTotal - cashVal).toFixed(2));
   }
 
- function renderCart() {
+function renderCart() {
     const listEl = document.getElementById('cartItems');
     const totals = calculateTotals();
+    const hasOrder = Boolean(cart && cart.length > 0 && Number(totals.count || 0) > 0);
+
     const cartCountEl = document.getElementById('cartCount');
     if (cartCountEl) cartCountEl.innerText = totals.count;
+
     if (listEl) {
-      listEl.innerHTML = !cart.length
+      listEl.innerHTML = !hasOrder
         ? '<div style="text-align:center; color:#64748b; font-size:12px; padding:24px 10px;">Cart is empty — tap an item from the menu</div>'
         : cart.map(function(entry) {
             const imgHtml = entry.image
@@ -2416,6 +2419,7 @@ function hideLeftCategorySidebar() {
               '<button type="button" class="rm-btn" onclick="removeCartItem(\'' + escapeHtml(entry.id) + '\')">✕</button></div></div>';
           }).join('');
     }
+
     const subEl = document.getElementById('subTotalText');
     const discEl = document.getElementById('discText');
     const vatEl = document.getElementById('vatPreviewText');
@@ -2426,11 +2430,14 @@ function hideLeftCategorySidebar() {
     if (grandEl) grandEl.innerText = totals.grandTotal.toFixed(2) + ' SAR';
     updateSplitPreview();
 
-    const hasOrder = Boolean(cart && cart.length > 0 && Number(totals.count || 0) > 0);
+    const cartFooterEl = document.querySelector('.pos-right-cart .cart-footer');
+    if (cartFooterEl) {
+      cartFooterEl.style.display = hasOrder ? '' : 'none';
+    }
+
     const payRowEl = document.querySelector('.action-pay-row');
     const payOnlyBtn = document.querySelector('.btn-pay-only');
     const payPrintBtn = document.querySelector('.btn-pay-print');
-
     if (payRowEl) payRowEl.style.display = hasOrder ? '' : 'none';
     if (payOnlyBtn) payOnlyBtn.style.display = hasOrder ? '' : 'none';
     if (payPrintBtn) payPrintBtn.style.display = hasOrder ? '' : 'none';
