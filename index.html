@@ -3,9 +3,9 @@
 <head>
   <base target="_top">
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hazzat Chapati — Created by Sohel</title>
-<link rel="icon" type="image/jpeg" href="./hazzat%20logo%203d.jpeg">
+  <link rel="icon" type="image/jpeg" href="./hazzat%20logo%203d.jpeg">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@500;700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; font-family: 'Inter', 'Noto Naskh Arabic', sans-serif; }
@@ -327,14 +327,14 @@
     <div class="brand-box">
       <div id="hcBrandLogoWrap"
            style="width:44px; height:44px; border-radius:50%; border:1.5px solid #d97706; background:#fffbeb; display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; box-shadow:0 3px 8px rgba(180,83,9,0.2);">
-      <img id="hcBrandLogo"
-     src="./hazzat%20logo%203d.jpeg"
-     alt="Hazzat Chapati Logo"
-     style="width:100%; height:100%; object-fit:cover; display:none;"
-     onload="if(this.src && this.src !== window.location.href) { this.style.display='block'; document.getElementById('hcFallbackMonogram').style.display='none'; }"
-     onerror="this.removeAttribute('src'); this.style.display='none'; document.getElementById('hcFallbackMonogram').style.display='flex';">
-<span id="hcFallbackMonogram"
-      style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px; color:#064e3b; letter-spacing:0.5px;">HC</span>
+        <img id="hcBrandLogo"
+             src="./hazzat%20logo%203d.jpeg"
+             alt="Hazzat Chapati Logo"
+             style="width:100%; height:100%; object-fit:cover; display:block;"
+             onload="this.style.display='block'; document.getElementById('hcFallbackMonogram').style.display='none';"
+             onerror="this.style.display='none'; document.getElementById('hcFallbackMonogram').style.display='flex';">
+        <span id="hcFallbackMonogram"
+              style="width:100%; height:100%; display:none; align-items:center; justify-content:center; font-weight:800; font-size:15px; color:#064e3b; letter-spacing:0.5px;">HC</span>
       </div>
       <div>
         <h1 class="brand-title">Hazzat Chapati</h1>
@@ -345,7 +345,7 @@
               class="pill-btn btn-outline"
               style="padding:5px 9px; font-size:10px;"
               onclick="document.getElementById('hcLogoFileInput').click();">
-        🖼️ Upload Logo
+        🖼️ Change Logo
       </button>
       <input type="file"
              id="hcLogoFileInput"
@@ -388,6 +388,7 @@
           </select>
           <input type="date" id="posDate">
           <input type="text" class="pos-search-input" id="posSearch" placeholder="🔍 Search English or Arabic menu item..." oninput="renderPosMenu()">
+          <button type="button" class="pill-btn btn-green" style="padding:9px 12px; font-size:12px;" onclick="refreshMenuAndProducts()">🔄 Sync Menu</button>
         </div>
 
         <div class="pos-grid" id="posMenuGrid"></div>
@@ -512,10 +513,10 @@
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
           <div>
             <h3 style="margin:0; font-size:16px; font-weight:800;">🍔 Menu & Recipes (POS_Menu_Recipes)</h3>
-            <p style="margin:3px 0 0; font-size:12px; color:#64748b;">Add items with English & Arabic names, clean image previews, and BLVD stock recipes.</p>
+            <p style="margin:3px 0 0; font-size:12px; color:#64748b;">Changes saved here sync to Google Sheet and appear on all iPads & devices.</p>
           </div>
           <div style="display:flex; gap:8px;">
-            <button type="button" class="pill-btn btn-outline" onclick="refreshMenuAndProducts()">🔄 Sync Products</button>
+            <button type="button" class="pill-btn btn-outline" onclick="refreshMenuAndProducts()">🔄 Sync All Devices</button>
             <button type="button" class="pill-btn btn-green" style="padding:9px 14px; font-size:12px;" onclick="openAddMenuModal()">+ Add New Item</button>
           </div>
         </div>
@@ -621,7 +622,7 @@
     </div>
 
     <div class="img-picker-box">
-      <strong style="font-size:12px; color:#15803d;">🖼️ Product Image (Auto-compressed for Menu & Receipt)</strong>
+      <strong style="font-size:12px; color:#15803d;">🖼️ Product Image (Cloud Synced to All iPads & Devices)</strong>
       <div class="img-picker-flex">
         <div class="img-preview-box" id="admImgPreview">🍽️</div>
         <div style="flex:1; min-width:210px;">
@@ -645,7 +646,7 @@
 
     <div id="menuAdminStatus" style="font-size:12px; font-weight:700; margin-top:10px;"></div>
     <div class="modal-actions">
-      <button type="button" class="pill-btn btn-green" id="saveMenuModalBtn" style="flex:1; padding:11px;" onclick="saveMenuFromModal()">💾 Save Menu Item</button>
+      <button type="button" class="pill-btn btn-green" id="saveMenuModalBtn" style="flex:1; padding:11px;" onclick="saveMenuFromModal()">💾 Save & Sync All Devices</button>
       <button type="button" class="pill-btn btn-outline" style="flex:1; padding:11px;" onclick="closeModal('menuItemModal')">Cancel</button>
     </div>
   </div>
@@ -713,6 +714,7 @@
 
 <script>
   const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxZkt4FUMEPXmISduM8gtLvY2n8V9LBBuW6VvjwlLEIVE2DjVau9afq6Xupfx0HzAWf/exec";
+  const DEFAULT_REPO_LOGO = "./hazzat%20logo%203d.jpeg";
 
   const ZATCA_SELLER_NAME = "HAZZAT CHAPATI";
   const ZATCA_VAT_NUMBER = "311233882500003";
@@ -840,11 +842,11 @@
   }
 
   const CACHE_KEYS = {
-    APP_CFG: 'hazzat_cache_app_cfg_blvd_v1',
+    APP_CFG: 'hazzat_cache_app_cfg_blvd_v2',
     DASH_STOCK: 'hazzat_cache_dash_stock_blvd_v1',
     RECENT_ENTRY: 'hazzat_cache_recent_entry_blvd_v1',
     SALES_REP_PREFIX: 'hazzat_cache_sales_rep_blvd_v1_',
-    MENU_IMAGES: 'hazzat_menu_images_blvd_v1'
+    MENU_IMAGES: 'hazzat_menu_images_blvd_v2'
   };
 
   let allProducts = [];
@@ -1023,19 +1025,20 @@
     updateModalImagePreview('');
   }
 
+  // Compresses uploaded menu image so it fits cleanly inside Google Sheet cells and syncs across iPads
   function handleProductImageUpload(inputEl) {
     const file = inputEl && inputEl.files && inputEl.files[0];
     if (!file) return;
     const statusEl = document.getElementById('admImgStatusText');
     if (statusEl) {
       statusEl.style.color = '#15803d';
-      statusEl.innerText = 'Processing photo...';
+      statusEl.innerText = 'Compressing photo for cloud sync...';
     }
     const reader = new FileReader();
     reader.onload = function(ev) {
       const img = new Image();
       img.onload = function() {
-        const maxSide = 260;
+        const maxSide = 160;
         let w = img.width;
         let h = img.height;
         if (w > h && w > maxSide) {
@@ -1052,7 +1055,7 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, cnv.width, cnv.height);
         ctx.drawImage(img, 0, 0, cnv.width, cnv.height);
-        const compressedDataUrl = cnv.toDataURL('image/jpeg', 0.8);
+        const compressedDataUrl = cnv.toDataURL('image/jpeg', 0.68);
         setElValue('admItemImage', compressedDataUrl);
         updateModalImagePreview(compressedDataUrl);
       };
@@ -1171,7 +1174,22 @@
     if (!cfg) return;
     allProducts = cfg.products || [];
     allBranches = [INVENTORY_BRANCH];
-    if (cfg.posConfig) posConfig = cfg.posConfig;
+    if (cfg.posConfig) {
+      posConfig = cfg.posConfig;
+      // Sync cloud menu images & Arabic names from Google Sheet to local cache for all devices
+      (posConfig.items || []).forEach(function(it) {
+        const id = it.id || it.itemId || '';
+        const name = it.name || it.itemName || '';
+        const cloudImg = String(it.image || it.imageUrl || it.photo || it.img || '').trim();
+        const cloudAr = String(it.nameAr || it.arabicName || it.name_ar || it.arName || '').trim();
+        if (cloudImg) storeItemImageUrl(id, name, cloudImg);
+        if (cloudAr) storeItemArabicName(id, name, cloudAr);
+      });
+    }
+    if (cfg.brandLogo && isValidImageSrc(cfg.brandLogo)) {
+      try { localStorage.setItem(HC_TOPBAR_LOGO_KEY, cfg.brandLogo); } catch (e) {}
+      applySavedTopbarLogo();
+    }
     cashierList = cfg.cashiers || [];
 
     const branchEl = document.getElementById('branch');
@@ -1238,19 +1256,19 @@
   }
 
   async function refreshMenuAndProducts() {
-    setBgBadge('saving', '⏳ Syncing menu & products...');
+    setBgBadge('saving', '⏳ Syncing menu & images from cloud...');
     try {
       const cfg = await callGasApi('getAppConfig');
       writeCache(CACHE_KEYS.APP_CFG, cfg);
       applyAppConfig(cfg);
-      setBgBadge('saved', 'Synced ✓');
+      setBgBadge('saved', 'All Devices Synced ✓');
     } catch (e) {
       setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Sync error'));
     }
   }
 
   function toggleBranchLock() {
-    alert("Inventory Branch is locked to BLVD and POS Sales are restricted to BLVD.1 and BLVD.2.");
+    setBgBadge('saved', 'Inventory Branch is locked to BLVD (POS: BLVD.1 & BLVD.2)');
   }
 
   function populateCashierDropdown() {
@@ -2309,7 +2327,7 @@
       }
     } catch (err) {
       setBgBadge('error', '⚠️ Return failed');
-      alert('❌ ' + err.message);
+      setBgBadge('error', '❌ ' + err.message);
     }
   }
 
@@ -2505,7 +2523,7 @@
     const items = getNormalizedMenuItems();
     const item = items.find(function(i) { return String(i.id) === String(itemId); });
     if (!item) {
-      alert('Menu item not found!');
+      setBgBadge('error', 'Menu item not found!');
       return;
     }
     setElText('menuModalTitle', '✏️ Edit Menu Item: ' + item.name);
@@ -2531,7 +2549,7 @@
   }
 
   async function saveMenuFromModal() {
-    const pin = prompt('Enter Admin PIN to save menu & recipe:');
+    const pin = prompt('Enter Admin PIN to save & sync across all devices:');
     if (!pin) return;
 
     const idEl = document.getElementById('admItemId');
@@ -2563,7 +2581,7 @@
     const btn = document.getElementById('saveMenuModalBtn');
     if (st) {
       st.style.color = '#16a34a';
-      st.innerText = 'Saving to Google Sheet...';
+      st.innerText = 'Saving & syncing to Google Sheet...';
     }
     if (btn) btn.disabled = true;
 
@@ -2572,9 +2590,12 @@
         id: itemIdVal,
         name: itemNameVal,
         nameAr: itemNameArVal,
+        arabicName: itemNameArVal,
         category: catEl ? (catEl.value || '').trim() : '',
         price: priceEl ? priceEl.value : '',
         image: imgUrlVal,
+        imageUrl: imgUrlVal,
+        photo: imgUrlVal,
         recipe: recipe,
         adminPin: pin
       });
@@ -2595,7 +2616,7 @@
       initPosUI();
       if (typeof renderAdminMenuTable === 'function') renderAdminMenuTable();
       closeModal('menuItemModal');
-      setBgBadge('saved', 'Menu Saved ✓');
+      setBgBadge('saved', 'Menu & Photo Synced to All Devices ✓');
     } catch (err) {
       if (st) {
         st.style.color = '#dc2626';
@@ -2849,8 +2870,6 @@
 
   async function deleteRecentRow(rowNumber) {
     if (!rowNumber || rowNumber < 2) return;
-    if (!confirm('Delete Row #' + rowNumber + '? BLVD stock will recalculate automatically.')) return;
-
     setBgBadge('saving', '⏳ Deleting row #' + rowNumber + '...');
     try {
       await callGasApi('deleteInventoryEntryByRow', { rowNumber: rowNumber });
@@ -2865,8 +2884,7 @@
         loadDashboard(true);
       }
     } catch (err) {
-      setBgBadge('error', '⚠️ Delete failed');
-      alert('❌ ' + err.message);
+      setBgBadge('error', '⚠️ Delete failed: ' + err.message);
     }
   }
 
@@ -2924,8 +2942,9 @@
     return { totalLow, items: taggedItems };
   }
 
-  const HC_TOPBAR_LOGO_KEY = 'hazzat_hc_brand_logo_v1';
+  const HC_TOPBAR_LOGO_KEY = 'hazzat_hc_brand_logo_v2';
 
+  // Uses custom uploaded logo if present, otherwise falls back cleanly to ./hazzat%20logo%203d.jpeg
   function applySavedTopbarLogo() {
     let saved = '';
     try {
@@ -2934,22 +2953,19 @@
 
     const imgEl = document.getElementById('hcBrandLogo');
     const fallbackEl = document.getElementById('hcFallbackMonogram');
-    const uploadBtnEl = document.getElementById('hcUploadLogoBtn');
+    const logoSrc = (saved && isValidImageSrc(saved)) ? saved : DEFAULT_REPO_LOGO;
 
-    if (saved && (saved.indexOf('data:image/') === 0 || saved.indexOf('http') === 0)) {
-      if (imgEl) {
-        imgEl.src = saved;
-        imgEl.style.display = 'block';
-      }
-      if (fallbackEl) fallbackEl.style.display = 'none';
-      if (uploadBtnEl) uploadBtnEl.style.display = 'none';
-    } else {
-      if (imgEl) {
-        imgEl.removeAttribute('src');
-        imgEl.style.display = 'none';
-      }
-      if (fallbackEl) fallbackEl.style.display = 'flex';
-      if (uploadBtnEl) uploadBtnEl.style.display = 'inline-block';
+    if (imgEl) {
+      imgEl.onerror = function() {
+        this.style.display = 'none';
+        if (fallbackEl) fallbackEl.style.display = 'flex';
+      };
+      imgEl.onload = function() {
+        this.style.display = 'block';
+        if (fallbackEl) fallbackEl.style.display = 'none';
+      };
+      imgEl.src = logoSrc;
+      imgEl.style.display = 'block';
     }
   }
 
@@ -2981,11 +2997,9 @@
         const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
         try {
           localStorage.setItem(HC_TOPBAR_LOGO_KEY, dataUrl);
-        } catch (e) {
-          alert('Could not save logo image. Check browser storage.');
-          return;
-        }
+        } catch (e) {}
         applySavedTopbarLogo();
+        setBgBadge('saved', 'Logo Updated ✓ (Commit hazzat logo 3d.jpeg in GitHub for all iPads)');
       };
       img.src = ev.target.result;
     };
@@ -2995,7 +3009,7 @@
 
   function exportSalesReportCsv() {
     if (!Array.isArray(lastReportOrders) || !lastReportOrders.length) {
-      alert('No order data available to export.');
+      setBgBadge('error', 'No order data available to export.');
       return;
     }
     const headers = ['Order ID', 'Date', 'Branch', 'Cashier', 'Order Type', 'Payment', 'Discount (SAR)', 'Total (SAR)', 'Status', 'Items'];
