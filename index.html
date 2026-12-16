@@ -779,13 +779,13 @@
           <button type="button" class="pill-btn btn-outline" onclick="clearCart()">Clear</button>
         </div>
 
-        <div class="order-meta-box">
+<div class="order-meta-box">
           <div class="order-type-grid">
             <button type="button" class="ot-btn active" id="otTakeaway" onclick="setOrderType('Takeaway')">🛍️ Takeaway</button>
             <button type="button" class="ot-btn" id="otDriveThru" onclick="setOrderType('Drive Thru')">🚗 Drive Thru</button>
             <button type="button" class="ot-btn" id="otDineIn" onclick="setOrderType('Dine In')">🍽️ Dine In</button>
           </div>
-          <input type="text" class="cart-note-input" id="customerNotesInput" placeholder="📝 Customer note (optional)...">
+          <input type="text" class="cart-note-input" id="customerNotesInput" placeholder="📝 Customer note (optional)..." oninput="renderCart()">
           <div class="car-info-box" id="driveThruCarBox">
             <label class="car-info-label" for="driveThruCarInput">🚗 CAR PLATE / DETAILS</label>
             <input type="text" class="cart-note-input" id="driveThruCarInput" placeholder="e.g. ABC 1234">
@@ -2459,34 +2459,79 @@
     setElValue('splitCardPreview', Math.max(0, totals.grandTotal - cashVal).toFixed(2));
   }
 
+ function getCartCupPreviewList() {
+    const noteEl = document.getElementById('customerNotesInput');
+    const customerNote = (noteEl ? noteEl.value : '').trim();
+    const cupMap = {};
+
+    (cart || []).forEach(function(item) {
+      const cups = resolveOrderCupDeductions(item, {
+        customerNote: customerNote,
+        orderType: orderType
+      });
+      cups.forEach(function(cup) {
+        const key = cup.productName;
+        if (!cupMap[key]) {
+          cupMap[key] = {
+            productName: cup.productName,
+            deductQty: 0,
+            unit: cup.unit || 'Pcs'
+          };
+        }
+        cupMap[key].deductQty = Number((cupMap[key].deductQty + Number(cup.deductQty || 0)).toFixed(4));
+      });
+    });
+
+    return Object.keys(cupMap).map(function(k) { return cupMap[k]; });
+  }
+
   function renderCart() {
     const listEl = document.getElementById('cartItems');
     const totals = calculateTotals();
     const hasOrder = Boolean(cart && cart.length > 0 && Number(totals.count || 0) > 0);
+    const noteEl = document.getElementById('customerNotesInput');
+    const noteText = (noteEl ? noteEl.value : '').trim();
+    const cupPreviewList = hasOrder ? getCartCupPreviewList() : [];
 
     const cartCountEl = document.getElementById('cartCount');
     if (cartCountEl) cartCountEl.innerText = totals.count;
 
     if (listEl) {
-      listEl.innerHTML = !hasOrder
-        ? '<div style="text-align:center; color:#64748b; font-size:12px; padding:24px 10px;">Cart is empty — tap an item from the menu</div>'
-        : cart.map(function(entry) {
-            const imgHtml = entry.image
-              ? '<img class="ci-thumb" src="' + escapeHtml(entry.image) + '" alt="' + escapeHtml(entry.name) + '" onerror="this.style.display=\'none\'">'
-              : '';
-            const arHtml = entry.nameAr
-              ? '<div class="ci-name-ar" dir="rtl">' + escapeHtml(entry.nameAr) + '</div>'
-              : '';
-            return '<div class="cart-item">' +
-              imgHtml +
-              '<div class="ci-info"><div class="ci-name">' + escapeHtml(entry.name) + '</div>' +
-              arHtml +
-              '<div class="ci-sub">' + entry.price.toFixed(2) + ' × ' + entry.qty + ' = <b>' + (entry.price * entry.qty).toFixed(2) + ' SAR</b></div></div>' +
-              '<div class="ci-controls"><button type="button" class="q-btn" onclick="updateCartQty(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\', -1)">-</button>' +
-              '<span style="min-width:20px; text-align:center; font-weight:800; font-size:13px;">' + entry.qty + '</span>' +
-              '<button type="button" class="q-btn" onclick="updateCartQty(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\', 1)">+</button>' +
-              '<button type="button" class="rm-btn" onclick="removeCartItem(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\')">✕</button></div></div>';
-          }).join('');
+      if (!hasOrder) {
+        listEl.innerHTML = '<div style="text-align:center; color:#64748b; font-size:12px; padding:24px 10px;">Cart is empty — tap an item from the menu</div>';
+      } else {
+        const itemsHtml = cart.map(function(entry) {
+          const imgHtml = entry.image
+            ? '<img class="ci-thumb" src="' + escapeHtml(entry.image) + '" alt="' + escapeHtml(entry.name) + '" onerror="this.style.display=\'none\'">'
+            : '';
+          const arHtml = entry.nameAr
+            ? '<div class="ci-name-ar" dir="rtl">' + escapeHtml(entry.nameAr) + '</div>'
+            : '';
+          return '<div class="cart-item">' +
+            imgHtml +
+            '<div class="ci-info"><div class="ci-name">' + escapeHtml(entry.name) + '</div>' +
+            arHtml +
+            '<div class="ci-sub">' + entry.price.toFixed(2) + ' × ' + entry.qty + ' = <b>' + (entry.price * entry.qty).toFixed(2) + ' SAR</b></div></div>' +
+            '<div class="ci-controls"><button type="button" class="q-btn" onclick="updateCartQty(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\', -1)">-</button>' +
+            '<span style="min-width:20px; text-align:center; font-weight:800; font-size:13px;">' + entry.qty + '</span>' +
+            '<button type="button" class="q-btn" onclick="updateCartQty(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\', 1)">+</button>' +
+            '<button type="button" class="rm-btn" onclick="removeCartItem(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\')">✕</button></div></div>';
+        }).join('');
+
+        const notePreviewHtml = noteText
+          ? '<div style="margin-top:8px; padding:7px 9px; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; font-size:11px; color:#052e16;"><b>📝 Note:</b> ' + escapeHtml(noteText) + '</div>'
+          : '';
+
+        const cupPreviewHtml = cupPreviewList.length
+          ? '<div style="margin-top:6px; padding:7px 9px; background:#ecfdf5; border:1px solid #4ade80; border-radius:8px; font-size:11px; color:#15803d;"><b>🥤 Cup Stock:</b> ' +
+              cupPreviewList.map(function(c) {
+                return escapeHtml(c.productName) + ' <b>(-' + escapeHtml(c.deductQty) + ' ' + escapeHtml(c.unit) + ')</b>';
+              }).join(' • ') +
+            '</div>'
+          : '';
+
+        listEl.innerHTML = itemsHtml + notePreviewHtml + cupPreviewHtml;
+      }
     }
 
     const subEl = document.getElementById('subTotalText');
@@ -2511,7 +2556,6 @@
     if (payOnlyBtn) payOnlyBtn.style.display = hasOrder ? '' : 'none';
     if (payPrintBtn) payPrintBtn.style.display = hasOrder ? '' : 'none';
   }
-
   function buildIsoTimestampForReceipt(dateStr, nowObj) {
     const dParts = (dateStr || '').split('-');
     const h = ('0' + nowObj.getHours()).slice(-2);
