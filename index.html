@@ -2522,15 +2522,31 @@
           ? '<div style="margin-top:8px; padding:7px 9px; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; font-size:11px; color:#052e16;"><b>📝 Note:</b> ' + escapeHtml(noteText) + '</div>'
           : '';
 
-        const cupPreviewHtml = cupPreviewList.length
+const cupPreviewHtml = cupPreviewList.length
           ? '<div style="margin-top:6px; padding:7px 9px; background:#ecfdf5; border:1px solid #4ade80; border-radius:8px; font-size:11px; color:#15803d;"><b>🥤 Cup Stock:</b> ' +
               cupPreviewList.map(function(c) {
                 return escapeHtml(c.productName) + ' <b>(-' + escapeHtml(c.deductQty) + ' ' + escapeHtml(c.unit) + ')</b>';
               }).join(' • ') +
             '</div>'
           : '';
+        const ingPreviewList = getCartIngredientPreviewList();
+const ingPreviewHtml = ingPreviewList.length
+  ? '<div style="margin-top:6px; padding:7px 9px; background:#eff6ff; border:1px solid #93c5fd; border-radius:8px; font-size:11px; color:#1e3a8a;"><b>🧾 Recipe Stock:</b> ' +
+      ingPreviewList.map(function(ing) {
+        return escapeHtml(ing.productName) + ' <b>(-' + escapeHtml(ing.deductQty) + ' ' + escapeHtml(ing.unit) + ')</b>';
+      }).join(' • ') +
+    '</div>'
+  : '';
 
-        listEl.innerHTML = itemsHtml + notePreviewHtml + cupPreviewHtml;
+        const cupQuickBarHtml = hasOrder
+          ? '<div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">' +
+              '<button type="button" onclick="quickSelectCupNote(\'Paper Cup\')" style="padding:4px 8px; border-radius:6px; border:1px solid #16a34a; background:#dcfce7; color:#14532d; font-size:11px; font-weight:700; cursor:pointer;">+ Paper Cup (Default)</button>' +
+              '<button type="button" onclick="quickSelectCupNote(\'Glass Cup\')" style="padding:4px 8px; border-radius:6px; border:1px solid #0284c7; background:#e0f2fe; color:#0c4a6e; font-size:11px; font-weight:700; cursor:pointer;">+ Glass Cup</button>' +
+              '<button type="button" onclick="quickSelectCupNote(\'Bokor Cup\')" style="padding:4px 8px; border-radius:6px; border:1px solid #d97706; background:#fef3c7; color:#78350f; font-size:11px; font-weight:700; cursor:pointer;">+ Bokor Cup</button>' +
+            '</div>'
+          : '';
+
+        listEl.innerHTML = itemsHtml + notePreviewHtml + cupPreviewHtml + ingPreviewHtml + cupQuickBarHtml;
       }
     }
 
@@ -2555,6 +2571,14 @@
     if (payRowEl) payRowEl.style.display = hasOrder ? '' : 'none';
     if (payOnlyBtn) payOnlyBtn.style.display = hasOrder ? '' : 'none';
     if (payPrintBtn) payPrintBtn.style.display = hasOrder ? '' : 'none';
+  }
+  function quickSelectCupNote(cupLabel) {
+    const noteEl = document.getElementById('customerNotesInput');
+    if (!noteEl) return;
+    const current = (noteEl.value || '').trim();
+    const cleaned = current.replace(/\b(no\s+)?(glass(\s+cup)?|bokor(\s+cup)?|paper(\s+cup)?)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+    noteEl.value = cleaned ? (cleaned + ' • ' + cupLabel) : cupLabel;
+    renderCart();
   }
   function buildIsoTimestampForReceipt(dateStr, nowObj) {
     const dParts = (dateStr || '').split('-');
@@ -2843,7 +2867,7 @@
     const dateVal = (posDateEl && posDateEl.value) ? posDateEl.value : todayIso;
     const timeStr = nowObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-    const cupDeductionsMap = {};
+   const cupDeductionsMap = {};
     const snapItems = cart.map(function(c) {
       const itemCups = resolveOrderCupDeductions(c, { customerNote: customerNote, orderType: orderType });
       itemCups.forEach(function(cup) {
@@ -2871,6 +2895,7 @@
     const cupDeductions = Object.keys(cupDeductionsMap).map(function(k) {
       return cupDeductionsMap[k];
     });
+    const ingredientDeductions = buildOrderIngredientDeductions(snapItems, customerNote, orderType);
 
     const receiptPayload = {
       orderId: tempOrderId,
@@ -2884,6 +2909,7 @@
       carInfo: carInfo,
       items: snapItems,
       cupDeductions: cupDeductions,
+      ingredientDeductions: ingredientDeductions,
       subtotal: totals.subtotal,
       discount: totals.discount,
       taxableAmount: totals.taxableAmount,
@@ -2903,6 +2929,7 @@
       carInfo: carInfo,
       items: snapItems,
       cupDeductions: cupDeductions,
+      ingredientDeductions: ingredientDeductions,
       subtotal: totals.subtotal,
       discount: totals.discount,
       total: totals.grandTotal,
@@ -2910,7 +2937,6 @@
       splitCash: splitCash,
       shouldPrint: Boolean(shouldPrint)
     };
-
     clearCart();
     clearSalesReportCaches();
     if (st) {
@@ -2936,6 +2962,29 @@
       }
     });
   }
+  function buildOrderIngredientDeductions(cartItems, customerNote, currentOrderType) {
+  const map = {};
+  (cartItems || []).forEach(function(entry) {
+    const list = resolveItemRecipeDeductions(entry, {
+      customerNote: customerNote || '',
+      orderType: currentOrderType || ''
+    });
+    list.forEach(function(ing) {
+      const key = ing.productName + '||' + (ing.unit || '');
+      if (!map[key]) {
+        map[key] = {
+          productName: ing.productName,
+          deductQty: 0,
+          unit: ing.unit || ''
+        };
+      }
+      map[key].deductQty = Number((map[key].deductQty + Number(ing.deductQty || 0)).toFixed(4));
+    });
+  });
+  return Object.keys(map).map(function(k) {
+    return map[k];
+  });
+}
 
   function renderSalesReportData(rep) {
     const s = (rep && rep.summary) || {};
@@ -3599,11 +3648,369 @@
     }).join('') : '<tr><td colspan="3" style="text-align:center;">No stock data</td></tr>');
   }
 
+const RECIPE_BOM_STORAGE_KEY = 'HC_RECIPE_BOM_CACHE_V1';
+  let SHEET_RECIPE_BOM = { bomById: {}, bomByName: {} };
+
+  const MENU_RECIPE_BOM = {
+    'ITM-08': [
+      { productName: 'Thick Cream 1*24', qty: 40, unit: 'g' },
+      { productName: 'Honey 1*6', qty: 20, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-09': [
+      { productName: 'Chesee Stracciatella 1*1kg/Burrata Chess', qty: 50, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-10': [
+      { productName: 'Hallom 1*40', qty: 2, unit: 'Pcs' },
+      { productName: 'Puck chess 900g 1*6', qty: 30, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-11': [
+      { productName: 'Chicken 1*5 2Kg', qty: 80, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-12': [
+      { productName: 'Puck chess 900g 1*6', qty: 40, unit: 'g' },
+      { productName: 'Chips oman 1*92pkt', qty: 1, unit: 'Pkt' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-15': [
+      { productName: 'Eggs 1*360 1*12tra', qty: 1, unit: 'Pcs' },
+      { productName: 'Puck chess 900g 1*6', qty: 30, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-16': [
+      { productName: 'Nutella  1*12', qty: 60, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-17': [
+      { productName: '7up Can 1*24', qty: 0.6667, unit: 'Pcs' },
+      { productName: 'Juice Cup/16oZ', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-18': [
+      { productName: 'Blue Vimto 1*24', qty: 0.3333, unit: 'Pcs' },
+      { productName: '7up Can 1*24', qty: 0.5, unit: 'Pcs' },
+      { productName: 'Juice Cup/16oZ', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-19': [
+      { productName: 'ice tea bag', qty: 1, unit: 'Pcs' },
+      { productName: 'Juice Cup/16oZ', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-20': [
+      { productName: 'passion furt syrep', qty: 30, unit: 'ml' },
+      { productName: '7up Can 1*24', qty: 0.6667, unit: 'Pcs' },
+      { productName: 'Juice Cup/16oZ', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-22': [
+      { productName: 'Vimto Red 1*12', qty: 150, unit: 'ml' },
+      { productName: 'Juice Cup/16oZ', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-23': [
+      { productName: 'Pepsi 1*24', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-25': [
+      { productName: 'Marinda', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-26': [
+      { productName: 'Milk Karak 1L 1*12', qty: 297.9516, unit: 'ml' },
+      { productName: 'Hall', qty: 0.5959, unit: 'g' },
+      { productName: 'Gingar Fresh', qty: 1.1918, unit: 'g' },
+      { productName: 'Karak Tea 400g 1*12', qty: 7.1508, unit: 'g' },
+      { productName: 'Suger 1*50 kg', qty: 13.1099, unit: 'g' },
+      { productName: 'Paper Cup Medium/Karak 9oz', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-27': [
+      { productName: 'Milk Karak 1L 1*12', qty: 297.9516, unit: 'ml' },
+      { productName: 'Hall', qty: 0.5959, unit: 'g' },
+      { productName: 'Gingar Fresh', qty: 1.1918, unit: 'g' },
+      { productName: 'Karak Tea 400g 1*12', qty: 7.1508, unit: 'g' },
+      { productName: 'Suger 1*50 kg', qty: 13.1099, unit: 'g' },
+      { productName: 'Zafran 18g', qty: 0.2, unit: 'g' },
+      { productName: 'Paper Cup Medium/Karak 9oz', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-28': [
+      { productName: 'Milk Karak 1L 1*12', qty: 297.9516, unit: 'ml' },
+      { productName: 'Hall', qty: 0.5959, unit: 'g' },
+      { productName: 'Gingar Fresh', qty: 1.1918, unit: 'g' },
+      { productName: 'Karak Tea 400g 1*12', qty: 7.1508, unit: 'g' },
+      { productName: 'Suger 1*50 kg', qty: 13.1099, unit: 'g' },
+      { productName: 'Paper Cup Medium/Karak 9oz', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-29': [
+      { productName: 'Milk Karak 1L 1*12', qty: 297.9516, unit: 'ml' },
+      { productName: 'Hall', qty: 0.5959, unit: 'g' },
+      { productName: 'Gingar Fresh', qty: 1.1918, unit: 'g' },
+      { productName: 'Karak Tea 400g 1*12', qty: 7.1508, unit: 'g' },
+      { productName: 'Suger 1*50 kg', qty: 13.1099, unit: 'g' },
+      { productName: 'Paper Cup Medium/Karak 9oz', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-30': [
+      { productName: 'Abu Jabal Tea 750 Gram', qty: 1.61, unit: 'g' },
+      { productName: 'Al Kabus tea454g', qty: 0.8433, unit: 'g' },
+      { productName: 'Suger 1*50 kg', qty: 9.2, unit: 'g' },
+      { productName: 'Paper Cup Medium/Karak 9oz', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-31': [
+      { productName: 'Coffee Beans october 1kg', qty: 20, unit: 'g' },
+      { productName: 'Juice Cup/16oZ', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-32': [
+      { productName: 'Coffee Beans october 1kg', qty: 15, unit: 'g' },
+      { productName: 'Paper Cup Medium/Karak 9oz', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-33': [
+      { productName: 'Cookies', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-36': [
+      { productName: 'Fries 2.5 kg 1*4', qty: 250, unit: 'g' },
+      { productName: 'Franch Frise Box Hazzat', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-38': [
+      { productName: 'Coffee Beans october 1kg', qty: 20, unit: 'g' },
+      { productName: 'Juice Cup/16oZ', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-01': [
+      { productName: 'Puck chess 900g 1*6', qty: 30, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-24': [
+      { productName: '7up Can 1*24', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-81976': [
+      { productName: 'Water 1*40', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-21': [
+      { productName: 'Orange Fresh 1*15 kg', qty: 5, unit: 'Pcs' },
+      { productName: 'Juice Cup/16oZ', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-37': [
+      { productName: 'Arabic coffee kg', qty: 6.9, unit: 'g' },
+      { productName: 'Hall', qty: 1.15, unit: 'g' },
+      { productName: 'Paper Cup Medium/Karak 9oz', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-48184': [
+      { productName: 'Chips oman 1*92pkt', qty: 1, unit: 'Pack' }
+    ],
+    'ITM-35': [
+      { productName: 'Fries 2.5 kg 1*4', qty: 300, unit: 'g' },
+      { productName: 'Franch Frise Box Hazzat', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-02': [
+      { productName: 'Puck chess 900g 1*6', qty: 30, unit: 'g' },
+      { productName: 'Honey 1*6', qty: 20, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-03': [
+      { productName: 'Puck chess 900g 1*6', qty: 30, unit: 'g' },
+      { productName: 'Oregano 1kg', qty: 2, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-05': [
+      { productName: 'Labna  2750g', qty: 60, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-04': [
+      { productName: 'Rahash', qty: 60, unit: 'g' },
+      { productName: 'Puck chess 900g 1*6', qty: 30, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-06': [
+      { productName: 'Labna  2750g', qty: 60, unit: 'g' },
+      { productName: 'Honey 1*6', qty: 20, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ],
+    'ITM-07': [
+      { productName: 'Labna  2750g', qty: 60, unit: 'g' },
+      { productName: 'Oregano 1kg', qty: 2, unit: 'g' },
+      { productName: 'Square Box', qty: 1, unit: 'Pcs' },
+      { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
+    ]
+  };
+
+  const MENU_NAME_TO_ID = {
+    'chapati cream & honey': 'ITM-08',
+    'chapati burata': 'ITM-09',
+    'chapati hallom': 'ITM-10',
+    'chapati chicken': 'ITM-11',
+    'chips & cheese': 'ITM-12',
+    'chapati omelate': 'ITM-15',
+    'chapati nutella': 'ITM-16',
+    'red mojito': 'ITM-17',
+    'shiny ocean': 'ITM-18',
+    'ise tea roman': 'ITM-19',
+    'passion fruit mojito': 'ITM-20',
+    'smoothie vimto': 'ITM-22',
+    'pepsi': 'ITM-23',
+    'marinda': 'ITM-25',
+    'karak classic': 'ITM-26',
+    'karak zafron': 'ITM-27',
+    'karak cinnamon': 'ITM-28',
+    'karak ginger': 'ITM-29',
+    'tea': 'ITM-30',
+    'v60 hot /cold': 'ITM-31',
+    'v60 hot/cold': 'ITM-31',
+    'black coffee hot /cold': 'ITM-32',
+    'black coffee hot/cold': 'ITM-32',
+    'cookies': 'ITM-33',
+    'najdi flavored fries': 'ITM-36',
+    'cold coffee': 'ITM-38',
+    'chapati cheese': 'ITM-01',
+    '7up': 'ITM-24',
+    'water': 'ITM-81976',
+    'orange juice': 'ITM-21',
+    'arabic coffee': 'ITM-37',
+    'chips': 'ITM-48184',
+    'fries classic': 'ITM-35',
+    'chapati cheese & honey': 'ITM-02',
+    'chapati cheese & oregano': 'ITM-03',
+    'chapati labnah': 'ITM-05',
+    'chapati rahash & cheese': 'ITM-04',
+    'chapati labnah honey': 'ITM-06',
+    'chapati labnah oregano': 'ITM-07'
+  };
+
+  function loadRecipeBomCache() {
+    try {
+      const raw = localStorage.getItem(RECIPE_BOM_STORAGE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (parsed && (parsed.bomById || parsed.bomByName)) {
+        SHEET_RECIPE_BOM = {
+          bomById: parsed.bomById || {},
+          bomByName: parsed.bomByName || {}
+        };
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function refreshRecipeBomFromSheet(forceReload) {
+    if (!forceReload && loadRecipeBomCache()) {
+      if (typeof renderCart === 'function') renderCart();
+      return Promise.resolve(SHEET_RECIPE_BOM);
+    }
+    return callGasApi('getRecipeBom', {}).then(function(res) {
+      const payload = (res && res.data) ? res.data : res;
+      if (payload && (payload.bomById || payload.bomByName)) {
+        SHEET_RECIPE_BOM = {
+          bomById: payload.bomById || {},
+          bomByName: payload.bomByName || {}
+        };
+        try {
+          localStorage.setItem(RECIPE_BOM_STORAGE_KEY, JSON.stringify(SHEET_RECIPE_BOM));
+        } catch (e) {}
+        if (typeof renderCart === 'function') renderCart();
+      }
+      return SHEET_RECIPE_BOM;
+    }).catch(function() {
+      loadRecipeBomCache();
+      return SHEET_RECIPE_BOM;
+    });
+  }
+
+  function getActiveBomListForItem(rawId, rawName) {
+    const idKey = String(rawId || '').trim();
+    const nameKey = String(rawName || '').trim().toLowerCase();
+
+    if (SHEET_RECIPE_BOM && SHEET_RECIPE_BOM.bomById && Array.isArray(SHEET_RECIPE_BOM.bomById[idKey])) {
+      return SHEET_RECIPE_BOM.bomById[idKey];
+    }
+    if (SHEET_RECIPE_BOM && SHEET_RECIPE_BOM.bomByName && Array.isArray(SHEET_RECIPE_BOM.bomByName[nameKey])) {
+      return SHEET_RECIPE_BOM.bomByName[nameKey];
+    }
+
+    const fallbackId = MENU_RECIPE_BOM[idKey] ? idKey : (MENU_NAME_TO_ID[nameKey] || '');
+    return (fallbackId && Array.isArray(MENU_RECIPE_BOM[fallbackId])) ? MENU_RECIPE_BOM[fallbackId] : [];
+  }
+
+  function resolveItemRecipeDeductions(item, orderContext) {
+    const qtySold = Number((item && item.qty) || 0);
+    if (!qtySold || qtySold <= 0) return [];
+
+    const rawId = (item && item.id) || '';
+    const rawName = (item && item.name) || '';
+    const baseBom = getActiveBomListForItem(rawId, rawName);
+    const cupOverrideList = typeof resolveOrderCupDeductions === 'function'
+      ? resolveOrderCupDeductions(item, orderContext)
+      : [];
+
+    const results = [];
+    const hasCustomCupOverride = cupOverrideList.length > 0 && cupOverrideList.some(function(c) {
+      return c.productName !== 'Paper Cup Medium/Karak 9oz';
+    });
+
+    baseBom.forEach(function(ing) {
+      const isDefaultKarakCup = ing.productName === 'Paper Cup Medium/Karak 9oz';
+      if (isDefaultKarakCup && hasCustomCupOverride) {
+        return;
+      }
+      results.push({
+        productName: ing.productName,
+        deductQty: Number((Number(ing.qty || 0) * qtySold).toFixed(4)),
+        unit: ing.unit || 'g'
+      });
+    });
+
+    if (hasCustomCupOverride) {
+      cupOverrideList.forEach(function(cup) {
+        results.push({
+          productName: cup.productName,
+          deductQty: Number(Number(cup.deductQty || 0).toFixed(4)),
+          unit: cup.unit || 'Pcs'
+        });
+      });
+    }
+
+    return results;
+  }
+
+  function getCartIngredientPreviewList() {
+    const noteEl = document.getElementById('customerNotesInput');
+    const customerNote = (noteEl ? noteEl.value : '').trim();
+    const currentOrderType = typeof orderType !== 'undefined' ? orderType : '';
+    const map = {};
+
+    (typeof cart !== 'undefined' ? cart : []).forEach(function(entry) {
+      const list = resolveItemRecipeDeductions(entry, { customerNote: customerNote, orderType: currentOrderType });
+      list.forEach(function(ing) {
+        const key = ing.productName + '||' + (ing.unit || '');
+        if (!map[key]) {
+          map[key] = {
+            productName: ing.productName,
+            deductQty: 0,
+            unit: ing.unit || ''
+          };
+        }
+        map[key].deductQty = Number((map[key].deductQty + Number(ing.deductQty || 0)).toFixed(4));
+      });
+    });
+
+    return Object.keys(map).map(function(k) {
+      return map[k];
+    });
+  }
+
   renderPendingQueueBanner();
   flushPendingQueue();
   applySavedTopbarLogo();
   setPaymentMethod('Card (Mada)');
   initApp();
+  refreshRecipeBomFromSheet(false);
 </script>
 </body>
 </html>
