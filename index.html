@@ -2529,14 +2529,8 @@ const cupPreviewHtml = cupPreviewList.length
               }).join(' • ') +
             '</div>'
           : '';
-        const ingPreviewList = getCartIngredientPreviewList();
-const ingPreviewHtml = ingPreviewList.length
-  ? '<div style="margin-top:6px; padding:7px 9px; background:#eff6ff; border:1px solid #93c5fd; border-radius:8px; font-size:11px; color:#1e3a8a;"><b>🧾 Recipe Stock:</b> ' +
-      ingPreviewList.map(function(ing) {
-        return escapeHtml(ing.productName) + ' <b>(-' + escapeHtml(ing.deductQty) + ' ' + escapeHtml(ing.unit) + ')</b>';
-      }).join(' • ') +
-    '</div>'
-  : '';
+
+        const ingPreviewHtml = '';
 
         const cupQuickBarHtml = hasOrder
           ? '<div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">' +
@@ -2546,8 +2540,7 @@ const ingPreviewHtml = ingPreviewList.length
             '</div>'
           : '';
 
-        listEl.innerHTML = itemsHtml + notePreviewHtml + cupPreviewHtml + ingPreviewHtml + cupQuickBarHtml;
-      }
+        listEl.innerHTML = itemsHtml + notePreviewHtml + cupPreviewHtml + cupQuickBarHtml;      }
     }
 
     const subEl = document.getElementById('subTotalText');
