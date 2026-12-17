@@ -4322,7 +4322,7 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
     }
   }
 
-  function confirmAdminOrderReturn() {
+ function confirmAdminOrderReturn() {
     const pinEl = document.getElementById("retAdminPinInput");
     const reasonEl = document.getElementById("retReasonInput");
     const statusEl = document.getElementById("retStatusMsg");
@@ -4350,7 +4350,7 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
     };
 
     function onDone(res) {
-      alert((res && res.message) || ("Order #" + orderId + " (" + refundMethod + ") Return সম্পন্ন হয়েছে।"));
+      alert((res && res.message) || ("Order #" + orderId + " (" + refundMethod + ") Return সম্পন্ন হয়েছে।"));
       if (typeof closeModal === "function") {
         closeModal("orderReturnModal");
       } else {
@@ -4364,7 +4364,7 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
     }
 
     function onErr(err) {
-      const msg = "Return ব্যর্থ হয়েছে: " + (err && err.message ? err.message : err);
+      const msg = "Return ব্যর্থ হয়েছে: " + (err && err.message ? err.message : err);
       if (statusEl) statusEl.textContent = msg;
       else alert(msg);
     }
@@ -4382,7 +4382,9 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
       })
         .then(function(r) { return r.json(); })
         .then(function(res) {
-          if (res && res.error) throw new Error(res.error);
+          if (!res || res.ok === false || res.error) {
+            throw new Error((res && (res.error || res.message)) || "Return failed");
+          }
           onDone(res);
         })
         .catch(onErr);
