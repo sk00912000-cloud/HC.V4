@@ -822,7 +822,7 @@
     </div>
   </div>
 
-  <!-- VIEW 1: POS BILLING -->
+<!-- VIEW 1: POS BILLING -->
   <div class="view-section active" id="viewPos">
     <div class="pos-container">
       <div class="pos-left-rail">
@@ -1161,7 +1161,8 @@
     </div>
   </div>
 </div>
-  <!-- SIDE TOOLBAR: CUP SELECTOR -->
+
+<!-- SIDE TOOLBAR: CUP SELECTOR -->
 <div id="cupSideToolbar" class="cup-side-toolbar" aria-label="Cup Selection Toolbar">
   <div class="cup-side-header">
     <span>🥤 Select Cup</span>
@@ -1180,6 +1181,7 @@
     <span>Cup</span>
   </button>
 </div>
+
 <script>
   const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxZkt4FUMEPXmISduM8gtLvY2n8V9LBBuW6VvjwlLEIVE2DjVau9afq6Xupfx0HzAWf/exec";
   const DEFAULT_REPO_LOGO = "./hazzat%20logo%203d.jpeg";
@@ -1197,6 +1199,64 @@
     "BLVD": "Boulevard City, Riyadh, Saudi Arabia"
   };
 
+  const DEFAULT_CASHIER_BRANCH_MAP = {
+    "abdul kader": "BLVD.2",
+    "tamim": "BLVD.1"
+  };
+
+  function getDefaultBranchForCashier(cashierName) {
+    const key = String(cashierName || "").trim().toLowerCase();
+    return DEFAULT_CASHIER_BRANCH_MAP[key] || "";
+  }
+
+  function getDefaultCashierNameForBranch(branchName) {
+    const b = String(branchName || "").trim().toUpperCase();
+    if (b === "BLVD.2") return "Abdul Kader";
+    if (b === "BLVD.1") return "Tamim";
+    return "";
+  }
+
+  function syncDefaultCashierForBranch(branchName) {
+    const targetName = getDefaultCashierNameForBranch(branchName).toLowerCase();
+    const sel = document.getElementById("loginCashierSelect");
+    if (!sel || !targetName || sel.options.length === 0) return;
+
+    for (let i = 0; i < sel.options.length; i++) {
+      const optText = String(sel.options[i].text || "").trim().toLowerCase();
+      const optVal = String(sel.options[i].value || "").trim().toLowerCase();
+      if (optText.indexOf(targetName) !== -1 || optVal.indexOf(targetName) !== -1) {
+        sel.selectedIndex = i;
+        break;
+      }
+    }
+  }
+
+  function syncDefaultBranchForCashier(cashierName) {
+    const mappedBranch = getDefaultBranchForCashier(cashierName);
+    const branchSel = document.getElementById("posBranch");
+    if (!mappedBranch || !branchSel) return;
+
+    if (branchSel.value !== mappedBranch) {
+      branchSel.value = mappedBranch;
+      if (typeof onPosBranchChange === "function") {
+        onPosBranchChange();
+      }
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", function() {
+    const sel = document.getElementById("loginCashierSelect");
+    if (sel) {
+      sel.addEventListener("change", function() {
+        const chosenText = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : sel.value;
+        syncDefaultBranchForCashier(chosenText);
+      });
+    }
+    const branchSel = document.getElementById("posBranch");
+    if (branchSel) {
+      syncDefaultCashierForBranch(branchSel.value);
+    }
+  });
   const ARABIC_ITEM_NAMES = {
     "chapati plain": "جباتي سادة",
     "chapati only": "جباتي سادة",
