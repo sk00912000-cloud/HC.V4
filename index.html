@@ -4207,7 +4207,64 @@ const RECIPE_BOM_STORAGE_KEY = 'HC_RECIPE_BOM_CACHE_V1';
       return map[k];
     });
   }
+function getRefundMethodInstruction(paymentMethod, totalAmount) {
+    const pm = String(paymentMethod || "Cash").trim().toLowerCase();
+    const amt = Number(totalAmount || 0).toFixed(2);
 
+    if (pm.indexOf("card") !== -1 || pm.indexOf("mada") !== -1) {
+      return "💳 Card (Mada): Mada টার্মিনালে " + amt + " SAR Refund দিন (ক্যাশ ড্রয়ার থেকে ক্যাশ দেবেন না)।";
+    }
+    if (pm.indexOf("split") !== -1) {
+      return "🔀 Split: অর্ডারের Cash অংশ ড্রয়ার থেকে ফেরত দিন এবং Card অংশ Mada টার্মিনালে Refund দিন।";
+    }
+    return "💵 Cash: ক্যাশ ড্রয়ার থেকে " + amt + " SAR Cash ফেরত দিন।";
+  }
+
+  function handleAdminOrderReturn(orderId, paymentMethod, totalAmount) {
+    if (!orderId) return;
+    const instruction = getRefundMethodInstruction(paymentMethod, totalAmount);
+    const adminPin = prompt(
+      "Order #" + orderId + " Return\n" +
+      "Total: " + Number(totalAmount || 0).toFixed(2) + " SAR\n" +
+      instruction + "\n\nAdmin PIN দিন:"
+    );
+
+    if (!adminPin) return;
+
+    const payload = {
+      action: "processPosOrderReturn",
+      orderId: String(orderId).trim(),
+      adminPin: String(adminPin).trim(),
+      reason: "Admin Return"
+    };
+
+    if (typeof google !== "undefined" && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          alert((res && res.message) || ("Order #" + orderId + " Returned সফলভাবে সম্পন্ন হয়েছে।"));
+          if (typeof loadSalesReport === "function") loadSalesReport(true);
+        })
+        .withFailureHandler(function(err) {
+          alert("Return ব্যর্থ হয়েছে: " + (err && err.message ? err.message : err));
+        })
+        .processPosOrderReturn(payload);
+    } else if (typeof GAS_WEB_APP_URL !== "undefined" && GAS_WEB_APP_URL) {
+      fetch(GAS_WEB_APP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      })
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+          if (res && res.error) throw new Error(res.error);
+          alert((res && res.message) || ("Order #" + orderId + " Returned সফলভাবে সম্পন্ন হয়েছে।"));
+          if (typeof loadSalesReport === "function") loadSalesReport(true);
+        })
+        .catch(function(err) {
+          alert("Return ব্যর্থ হয়েছে: " + (err && err.message ? err.message : err));
+        });
+    }
+  }
   renderPendingQueueBanner();
   flushPendingQueue();
   applySavedTopbarLogo();
