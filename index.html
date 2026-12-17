@@ -4424,6 +4424,12 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
         .catch(onErr);
     }
   }
+  renderPendingQueueBanner();
+  flushPendingQueue();
+  applySavedTopbarLogo();
+  setPaymentMethod('Card (Mada)');
+  initApp();
+  refreshRecipeBomFromSheet(false);
 </script>
 </body>
 </html>
