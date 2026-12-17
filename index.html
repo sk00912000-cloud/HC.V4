@@ -3262,7 +3262,7 @@ function renderCart() {
   });
 }
 
-  function renderSalesReportData(rep) {
+ function renderSalesReportData(rep) {
     const s = (rep && rep.summary) || {};
     setElText('kpiTotal', Number(s.totalSales || 0).toFixed(2) + ' SAR');
     setElText('kpiCash', Number(s.cashTotal || 0).toFixed(2) + ' SAR');
@@ -3278,7 +3278,15 @@ function renderCart() {
     setElHtml('repOrdersBody', lastReportOrders.length ? lastReportOrders.map(function(o, idx) {
       const isRet = (o.status || '').toLowerCase() === 'returned';
       const statusBadge = isRet ? '<span class="badge badge-ret">Returned</span>' : '<span class="badge">' + escapeHtml(o.branch) + '</span>';
-      const retBtn = isRet ? '' : '<button type="button" class="pill-btn btn-danger" onclick="triggerOrderReturn(\'' + escapeHtml(String(o.orderId).replace(/'/g, "\\'")) + '\')">Return</button>';
+      const safeOrderIdJs = String(o.orderId || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const safePaymentJs = String(o.paymentMethod || 'Card (Mada)').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const safeTotalNum = Number(o.total || 0);
+      const retBtn = isRet
+        ? ''
+        : '<button type="button" class="pill-btn btn-danger" onclick="handleAdminOrderReturn(\'' +
+            escapeHtml(safeOrderIdJs) + '\', \'' + escapeHtml(safePaymentJs) + '\', ' + safeTotalNum +
+          ')">Return</button>';
+
       return '<tr><td><b>' + escapeHtml(o.orderId) + '</b><br><span style="font-size:10px; color:#64748b;">' + escapeHtml(o.date) + '</span></td>' +
         '<td>' + statusBadge + '<br><span style="font-size:11px;">👤 ' + escapeHtml(o.cashier || '-') + '</span></td>' +
         '<td style="font-size:11px;">' + escapeHtml(o.itemsSummary) + '</td><td style="font-size:11px;">' + escapeHtml(o.paymentMethod) + '</td>' +
@@ -3303,7 +3311,6 @@ function renderCart() {
       renderSalesReportData(rep);
     } catch (e) {}
   }
-
   function exportSalesReportCsv() {
     if (!Array.isArray(lastReportOrders) || !lastReportOrders.length) {
       setBgBadge('error', '⚠️ No orders to export');
@@ -3526,17 +3533,17 @@ function renderCart() {
     const row = document.createElement('div');
     row.style.cssText = 'background:#ffffff; border:1px solid #bbf7d0; border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:6px;';
 
-    row.innerHTML =
-      '<div style="display:grid; grid-template-columns: 2fr 1fr 1.1fr auto; align-items:center; gap:8px;">' +
-        '<select class="inp rec-prod" style="margin-top:0;">' + buildProductOptionsHtml(prodVal) + '</select>' +
-        '<input type="number" class="inp rec-qty" style="margin-top:0;" step="any" placeholder="Deduct Qty" value="' + (qtyVal !== undefined && qtyVal !== null && qtyVal !== '' ? escapeHtml(qtyVal) : '') + '">' +
-        '<select class="inp rec-unit" style="margin-top:0;">' + buildRecipeUnitOptionsHtml(unitVal || 'g') + '</select>' +
-        '<button type="button" class="pill-btn btn-danger" style="padding:9px 10px;" onclick="this.closest(\'.rec-row-card\').remove()">Remove</button>' +
-      '</div>' +
-      '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; background:#f0fdf4; padding:5px 8px; border-radius:7px;">' +
-        '<span class="rec-recv-unit">BLVD Unit: <b>-</b></span>' +
-        '<span class="rec-preview">Deduct: <b>0</b></span>' +
-      '</div>';
+   row.innerHTML =
+    '<div style="display:grid; grid-template-columns: 2fr 1fr 1.1fr auto; align-items:center; gap:8px;">' +
+      '<select class="inp rec-prod" style="margin-top:0;">' + buildProductOptionsHtml(prodVal) + '</select>' +
+      '<input type="number" class="inp rec-qty" style="margin-top:0;" step="any" placeholder="Deduct Qty" value="' + (qtyVal !== undefined && qtyVal !== null && qtyVal !== '' ? escapeHtml(qtyVal) : '') + '">' +
+      '<select class="inp rec-unit" style="margin-top:0;">' + buildRecipeUnitOptionsHtml(unitVal || 'g') + '</select>' +
+      '<button type="button" class="pill-btn btn-danger" style="padding:7px 10px;" onclick="this.closest(\'.recipe-row\').remove()">✕</button>' +
+    '</div>' +
+    '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; background:#f0fdf4; padding:5px 8px; border-radius:7px;">' +
+      '<span class="rec-recv-unit">BLVD Unit: <b>-</b></span>' +
+      '<span class="rec-preview">Deduct: <b>0</b></span>' +
+    '</div>';
     row.className = 'rec-row-card';
 
     const prodEl = row.querySelector('.rec-prod');
