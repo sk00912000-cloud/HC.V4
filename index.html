@@ -2717,9 +2717,12 @@ function renderCart() {
       noteEl.value = cleaned ? (cleaned + ' • ' + chosenLabel) : chosenLabel;
     }
 
-    cupToolbarDismissedForCart = false;
     if (typeof renderCart === 'function') renderCart();
-    syncCupSideToolbar();
+
+    // কাপ সিলেক্ট করার পর টুলবার নিজে থেকে সরে যাবে
+    cupToolbarDismissedForCart = true;
+    const bar = document.getElementById('cupSideToolbar');
+    if (bar) bar.classList.remove('active');
   }
   function buildIsoTimestampForReceipt(dateStr, nowObj) {
     const dParts = (dateStr || '').split('-');
