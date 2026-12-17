@@ -4370,10 +4370,20 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
 
     const adminPin = pinEl ? String(pinEl.value || "").trim() : "";
     const reason = reasonEl ? String(reasonEl.value || "Customer Return").trim() : "Customer Return";
-    const refundMethod = pendingReturnOrder.selectedMethod || "Cash";
-    const orderId = pendingReturnOrder.orderId;
+    const refundMethod = (typeof pendingReturnOrder !== "undefined" && pendingReturnOrder && pendingReturnOrder.selectedMethod)
+      ? String(pendingReturnOrder.selectedMethod).trim()
+      : "Cash";
 
-    if (!orderId) return;
+    const rawOrderId = (typeof pendingReturnOrder !== "undefined" && pendingReturnOrder && pendingReturnOrder.orderId)
+      ? pendingReturnOrder.orderId
+      : (window.activeReturnOrderId || "");
+    const orderId = String(rawOrderId || "").trim();
+
+    if (!orderId) {
+      if (statusEl) statusEl.textContent = "Order ID পাওয়া যায়নি। মডাল বন্ধ করে আবার Return বাটনে চাপুন।";
+      return;
+    }
+
     if (!adminPin) {
       if (statusEl) statusEl.textContent = "Admin PIN দিন।";
       return;
@@ -4384,6 +4394,8 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
     const payload = {
       action: "processPosOrderReturn",
       orderId: orderId,
+      order_id: orderId,
+      id: orderId,
       refundMethod: refundMethod,
       returnMethod: refundMethod,
       adminPin: adminPin,
@@ -4391,6 +4403,9 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
     };
 
     function onDone(res) {
+      if (typeof pendingReturnOrder !== "undefined" && pendingReturnOrder) {
+        pendingReturnOrder.orderId = "";
+      }
       alert((res && res.message) || ("Order #" + orderId + " (" + refundMethod + ") Return সম্পন্ন হয়েছে।"));
       if (typeof closeModal === "function") {
         closeModal("orderReturnModal");
@@ -4429,8 +4444,10 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
           onDone(res);
         })
         .catch(onErr);
+    } else {
+      onErr("Backend endpoint পাওয়া যায়নি।");
     }
-  }
+  }  
   renderPendingQueueBanner();
   flushPendingQueue();
   applySavedTopbarLogo();
