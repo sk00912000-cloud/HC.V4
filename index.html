@@ -1237,12 +1237,17 @@
 
   const DEFAULT_CASHIER_BRANCH_MAP = {
     "abdul kader": "BLVD.2",
+    "abdul": "BLVD.2",
     "tamim": "BLVD.1"
   };
 
   function getDefaultBranchForCashier(cashierName) {
-    const key = String(cashierName || "").trim().toLowerCase();
-    return DEFAULT_CASHIER_BRANCH_MAP[key] || "";
+    const clean = String(cashierName || "").trim().toLowerCase();
+    if (!clean) return "";
+    if (DEFAULT_CASHIER_BRANCH_MAP[clean]) return DEFAULT_CASHIER_BRANCH_MAP[clean];
+    if (clean.indexOf("abdul") !== -1) return "BLVD.2";
+    if (clean.indexOf("tamim") !== -1) return "BLVD.1";
+    return "";
   }
 
   function getDefaultCashierNameForBranch(branchName) {
@@ -1250,6 +1255,41 @@
     if (b === "BLVD.2") return "Abdul Kader";
     if (b === "BLVD.1") return "Tamim";
     return "";
+  }
+
+  function applyBranchToPosSelect(targetBranch) {
+    const branchSel = document.getElementById("posBranch");
+    if (!branchSel || !targetBranch) return;
+
+    const cleanBranch = String(targetBranch).trim().toUpperCase();
+    if (cleanBranch === "BLVD.2" && typeof posLockedBranch !== "undefined" && posLockedBranch === "BLVD.1") {
+      posLockedBranch = "";
+    }
+
+    let found = false;
+    for (let i = 0; i < branchSel.options.length; i++) {
+      if (String(branchSel.options[i].value || "").trim().toUpperCase() === cleanBranch) {
+        found = true;
+        break;
+      }
+    }
+
+    if (!found) {
+      const opt = document.createElement("option");
+      opt.value = cleanBranch;
+      opt.text = cleanBranch;
+      branchSel.appendChild(opt);
+    }
+
+    branchSel.disabled = false;
+    branchSel.value = cleanBranch;
+
+    if (typeof onPosBranchChange === "function") {
+      onPosBranchChange();
+    }
+    if (typeof renderCart === "function") {
+      renderCart();
+    }
   }
 
   function syncDefaultCashierForBranch(branchName) {
@@ -1269,29 +1309,35 @@
 
   function syncDefaultBranchForCashier(cashierName) {
     const mappedBranch = getDefaultBranchForCashier(cashierName);
-    const branchSel = document.getElementById("posBranch");
-    if (!mappedBranch || !branchSel) return;
+    if (!mappedBranch) return;
+    applyBranchToPosSelect(mappedBranch);
+  }
 
-    if (branchSel.value !== mappedBranch) {
-      branchSel.value = mappedBranch;
-      if (typeof onPosBranchChange === "function") {
-        onPosBranchChange();
-      }
+  function bindCashierBranchSync() {
+    const sel = document.getElementById("loginCashierSelect");
+    if (sel && !sel.dataset.branchSyncBound) {
+      sel.dataset.branchSyncBound = "1";
+      sel.addEventListener("change", function() {
+        const chosenText = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "";
+        const chosenVal = sel.value || "";
+        syncDefaultBranchForCashier(chosenText || chosenVal);
+      });
+    }
+
+    const activeCashierName =
+      (typeof currentCashier !== "undefined" && currentCashier && (currentCashier.name || currentCashier.cashierName)) ||
+      (sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "") ||
+      "";
+
+    if (activeCashierName) {
+      syncDefaultBranchForCashier(activeCashierName);
     }
   }
 
   document.addEventListener("DOMContentLoaded", function() {
-    const sel = document.getElementById("loginCashierSelect");
-    if (sel) {
-      sel.addEventListener("change", function() {
-        const chosenText = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : sel.value;
-        syncDefaultBranchForCashier(chosenText);
-      });
-    }
-    const branchSel = document.getElementById("posBranch");
-    if (branchSel) {
-      syncDefaultBranchForCashier(branchSel.value);
-    }
+    bindCashierBranchSync();
+    setTimeout(bindCashierBranchSync, 350);
+    setTimeout(bindCashierBranchSync, 1000);
   });
 
   const ARABIC_ITEM_NAMES = {
@@ -1335,7 +1381,6 @@
       return fallback;
     }
   }
-
   function loadMenuImagesMap() {
     if (typeof window._origLoadMenuImagesMap === "function") {
       return window._origLoadMenuImagesMap();
