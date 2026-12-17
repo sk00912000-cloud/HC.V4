@@ -1257,12 +1257,12 @@
     return "";
   }
 
- function applyBranchToPosSelect(targetBranch) {
+function applyBranchToPosSelect(targetBranch) {
     const branchSel = document.getElementById("posBranch");
     if (!branchSel || !targetBranch) return;
 
     const cleanBranch = String(targetBranch).trim().toUpperCase();
-    posLockedBranch = cleanBranch; // ব্রাঞ্চ লক করে রাখা হলো
+    posLockedBranch = cleanBranch;
 
     let found = false;
     for (let i = 0; i < branchSel.options.length; i++) {
@@ -1280,7 +1280,7 @@
     }
 
     branchSel.value = cleanBranch;
-    branchSel.disabled = true; // ড্রপডাউনটি লক করে দেওয়া হলো (আর পরিবর্তন করা যাবে না)
+    branchSel.disabled = true;
 
     if (typeof onPosBranchChange === "function") {
       onPosBranchChange();
@@ -1319,6 +1319,14 @@
         const chosenVal = sel.value || "";
         syncDefaultBranchForCashier(chosenText || chosenVal);
       });
+    }
+
+    const shiftBranch = (typeof activeShift !== "undefined" && activeShift && activeShift.isOpen && activeShift.branch)
+      ? String(activeShift.branch).trim().toUpperCase()
+      : "";
+    if (shiftBranch === "BLVD.1" || shiftBranch === "BLVD.2") {
+      applyBranchToPosSelect(shiftBranch);
+      return;
     }
 
     const activeCashierName =
