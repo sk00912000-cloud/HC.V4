@@ -4526,6 +4526,56 @@ function renderCart() {
       onErr("Backend endpoint পাওয়া যায়নি।");
     }
   }
+  function enforceShiftOrCashierBranchLock() {
+    const branchSel = document.getElementById("posBranch");
+    if (!branchSel) return;
+
+    const shiftBranch = (typeof activeShift !== "undefined" && activeShift && activeShift.isOpen && activeShift.branch)
+      ? String(activeShift.branch).trim().toUpperCase()
+      : "";
+
+    const cashierName =
+      (typeof currentCashier !== "undefined" && currentCashier && (currentCashier.name || currentCashier.cashierName)) ||
+      "";
+
+    const mappedCashierBranch = typeof getDefaultBranchForCashier === "function"
+      ? getDefaultBranchForCashier(cashierName)
+      : "";
+
+    const targetBranch = (shiftBranch === "BLVD.1" || shiftBranch === "BLVD.2")
+      ? shiftBranch
+      : (mappedCashierBranch || "");
+
+    if (!targetBranch) return;
+
+    let hasOpt = false;
+    for (let i = 0; i < branchSel.options.length; i++) {
+      if (String(branchSel.options[i].value || "").trim().toUpperCase() === targetBranch) {
+        hasOpt = true;
+        break;
+      }
+    }
+    if (!hasOpt) {
+      const opt = document.createElement("option");
+      opt.value = targetBranch;
+      opt.text = targetBranch;
+      branchSel.appendChild(opt);
+    }
+
+    if (typeof posLockedBranch !== "undefined") {
+      posLockedBranch = targetBranch;
+    }
+
+    if (branchSel.value !== targetBranch) {
+      branchSel.value = targetBranch;
+      if (typeof onPosBranchChange === "function") onPosBranchChange();
+      if (typeof renderCart === "function") renderCart();
+    }
+
+    branchSel.disabled = true;
+  }
+
+  setInterval(enforceShiftOrCashierBranchLock, 500);
   renderPendingQueueBanner();
   flushPendingQueue();
   applySavedTopbarLogo();
