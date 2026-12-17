@@ -4335,9 +4335,26 @@ function renderCart() {
     }
   }
 
+ function hideOrderReturnModal() {
+    const modalEl = document.getElementById("orderReturnModal");
+    if (modalEl) {
+      modalEl.classList.remove("active");
+      modalEl.classList.remove("open");
+      modalEl.style.display = "none";
+      modalEl.style.visibility = "hidden";
+      modalEl.style.opacity = "0";
+      modalEl.style.pointerEvents = "none";
+      modalEl.removeAttribute("data-order-id");
+    }
+    if (typeof closeModal === "function") {
+      try { closeModal("orderReturnModal"); } catch (e) {}
+    }
+  }
+
   function handleAdminOrderReturn(orderId, paymentMethod, totalAmount) {
     const cleanId = String(orderId || "").trim();
     if (!cleanId) return;
+
     const orig = String(paymentMethod || "Card (Mada)").trim();
     const amt = Number(totalAmount || 0);
     const defaultChoice = orig.toLowerCase().indexOf("cash") !== -1 ? "Cash" : "Card (Mada)";
@@ -4355,6 +4372,9 @@ function renderCart() {
       modalEl.setAttribute("data-order-id", cleanId);
       modalEl.classList.add("active");
       modalEl.style.display = "flex";
+      modalEl.style.visibility = "visible";
+      modalEl.style.opacity = "1";
+      modalEl.style.pointerEvents = "auto";
     }
 
     const pinEl = document.getElementById("retAdminPinInput");
@@ -4412,14 +4432,8 @@ function renderCart() {
         pendingReturnOrder.orderId = "";
       }
       window.activeReturnOrderId = "";
-      if (modalEl) modalEl.removeAttribute("data-order-id");
+      hideOrderReturnModal();
       alert((res && res.message) || ("Order #" + orderId + " (" + refundMethod + ") Return সম্পন্ন হয়েছে।"));
-      if (typeof closeModal === "function") {
-        closeModal("orderReturnModal");
-      } else if (modalEl) {
-        modalEl.classList.remove("active");
-        modalEl.style.display = "none";
-      }
       if (typeof clearSalesReportCaches === "function") clearSalesReportCaches();
       if (typeof loadSalesReport === "function") loadSalesReport(true);
     }
