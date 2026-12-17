@@ -812,7 +812,7 @@
       <button type="button" class="main-nav-btn" id="navDash" onclick="switchView('dash')">📦 Live Stock</button>
     </div>
 
-    <div class="topbar-right">
+  <div class="topbar-right">
       <div class="pill-info" id="shiftBadge">⏱️ Shift: Checking...</div>
       <button type="button" class="pill-btn btn-green" id="shiftActionBtn" onclick="openShiftModal()">Shift Open / Close</button>
       <div class="pill-info" id="cashierBadge">👤 Not Logged In</div>
@@ -832,7 +832,7 @@
 
       <div class="pos-center-area">
         <div class="pos-toolbar">
-          <select id="posBranch" onchange="onPosBranchChange()">
+          <select id="posBranch" onchange="onPosBranchChange()" disabled title="Cashier অনুযায়ী ব্রাঞ্চ অটো-সিলেক্ট হয়">
             <option value="BLVD.1">BLVD.1</option>
             <option value="BLVD.2">BLVD.2</option>
           </select>
@@ -910,7 +910,6 @@
       </div>
     </div>
   </div>
-
   <!-- VIEW 2: REPORTS -->
   <div class="view-section" id="viewReports">
     <div class="scroll-view">
