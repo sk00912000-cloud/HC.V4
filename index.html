@@ -1180,6 +1180,45 @@
     <span>Cup</span>
   </button>
 </div>
+  <!-- MODAL: RECEIPT / SHIFT SUMMARY -->
+<div class="modal-backdrop" id="receiptModal">
+  <div class="modal-card receipt-modal">
+    <div class="receipt-80mm" id="receiptPrintArea"></div>
+    <div class="modal-actions">
+      <button type="button" class="pill-btn btn-green" style="flex:1; padding:10px;" onclick="window.print()">🖨️ Print</button>
+      <button type="button" class="pill-btn btn-outline" style="flex:1; padding:10px;" onclick="closeModal('receiptModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ADMIN ORDER RETURN (এখানে বসাবেন) -->
+<div class="modal-backdrop" id="orderReturnModal">
+  <div class="modal-card">
+    <h3 class="modal-title">↩️ Order Return / Refund</h3>
+    <div id="retOrderInfo" style="font-size:13px; line-height:1.6; margin-bottom:10px; background:#f8fafc; padding:10px; border-radius:8px;"></div>
+
+    <label class="fld-lbl">REFUND METHOD (কাস্টমারকে কীভাবে ফেরত দিচ্ছেন?)</label>
+    <div style="display:flex; gap:10px; margin-bottom:10px;">
+      <button type="button" id="retBtnCash" class="pill-btn btn-outline" style="flex:1; padding:10px;" onclick="selectReturnMethod('Cash')">💵 Cash</button>
+      <button type="button" id="retBtnCard" class="pill-btn btn-outline" style="flex:1; padding:10px;" onclick="selectReturnMethod('Card (Mada)')">💳 Card (Mada)</button>
+    </div>
+
+    <label class="fld-lbl">ADMIN PIN</label>
+    <input type="password" id="retAdminPinInput" class="inp" placeholder="Admin PIN দিন">
+
+    <label class="fld-lbl" style="margin-top:8px;">REASON (OPTIONAL)</label>
+    <input type="text" id="retReasonInput" class="inp" placeholder="e.g. Customer Return">
+
+    <div id="retStatusMsg" style="font-size:12px; font-weight:700; margin-top:8px;"></div>
+    <div class="modal-actions">
+      <button type="button" class="pill-btn btn-green" style="flex:1; padding:11px;" onclick="confirmAdminOrderReturn()">✓ Confirm Return</button>
+      <button type="button" class="pill-btn btn-outline" style="flex:1; padding:11px;" onclick="closeModal('orderReturnModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- SIDE TOOLBAR: CUP SELECTOR -->
+<div id="cupSideToolbar" class="cup-side-toolbar" aria-label="Cup Selection Toolbar">
 
 <script>
   const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxZkt4FUMEPXmISduM8gtLvY2n8V9LBBuW6VvjwlLEIVE2DjVau9afq6Xupfx0HzAWf/exec";
@@ -4220,33 +4259,120 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
     return "💵 Cash: ক্যাশ ড্রয়ার থেকে " + amt + " SAR Cash ফেরত দিন।";
   }
 
+  let pendingReturnOrder = {
+    orderId: "",
+    originalMethod: "",
+    totalAmount: 0,
+    selectedMethod: "Cash"
+  };
+
+  function selectReturnMethod(method) {
+    pendingReturnOrder.selectedMethod = method === "Card (Mada)" ? "Card (Mada)" : "Cash";
+    const btnCash = document.getElementById("retBtnCash");
+    const btnCard = document.getElementById("retBtnCard");
+
+    if (btnCash) {
+      btnCash.className = pendingReturnOrder.selectedMethod === "Cash"
+        ? "pill-btn btn-green"
+        : "pill-btn btn-outline";
+    }
+    if (btnCard) {
+      btnCard.className = pendingReturnOrder.selectedMethod === "Card (Mada)"
+        ? "pill-btn btn-green"
+        : "pill-btn btn-outline";
+    }
+  }
+
   function handleAdminOrderReturn(orderId, paymentMethod, totalAmount) {
     if (!orderId) return;
-    const instruction = getRefundMethodInstruction(paymentMethod, totalAmount);
-    const adminPin = prompt(
-      "Order #" + orderId + " Return\n" +
-      "Total: " + Number(totalAmount || 0).toFixed(2) + " SAR\n" +
-      instruction + "\n\nAdmin PIN দিন:"
-    );
+    const orig = String(paymentMethod || "Card (Mada)").trim();
+    const amt = Number(totalAmount || 0);
 
-    if (!adminPin) return;
+    // ডিফল্ট সিলেকশন থাকছে, কিন্তু ব্যবহারকারী সহজেই Cash বা Card (Mada) বদলাতে পারবেন
+    const defaultChoice = orig.toLowerCase().indexOf("cash") !== -1 ? "Cash" : "Card (Mada)";
+
+    pendingReturnOrder = {
+      orderId: String(orderId).trim(),
+      originalMethod: orig,
+      totalAmount: amt,
+      selectedMethod: defaultChoice
+    };
+
+    const infoEl = document.getElementById("retOrderInfo");
+    if (infoEl) {
+      infoEl.innerHTML =
+        "<b>Order ID:</b> #" + pendingReturnOrder.orderId + "<br>" +
+        "<b>Original Payment:</b> " + orig + "<br>" +
+        "<b>Amount:</b> " + amt.toFixed(2) + " SAR";
+    }
+
+    const pinEl = document.getElementById("retAdminPinInput");
+    const reasonEl = document.getElementById("retReasonInput");
+    const statusEl = document.getElementById("retStatusMsg");
+    if (pinEl) pinEl.value = "";
+    if (reasonEl) reasonEl.value = "Customer Return";
+    if (statusEl) statusEl.textContent = "";
+
+    selectReturnMethod(defaultChoice);
+
+    const modalEl = document.getElementById("orderReturnModal");
+    if (modalEl) {
+      modalEl.classList.add("active");
+      modalEl.style.display = "flex";
+    }
+  }
+
+  function confirmAdminOrderReturn() {
+    const pinEl = document.getElementById("retAdminPinInput");
+    const reasonEl = document.getElementById("retReasonInput");
+    const statusEl = document.getElementById("retStatusMsg");
+
+    const adminPin = pinEl ? String(pinEl.value || "").trim() : "";
+    const reason = reasonEl ? String(reasonEl.value || "Customer Return").trim() : "Customer Return";
+    const refundMethod = pendingReturnOrder.selectedMethod || "Cash";
+    const orderId = pendingReturnOrder.orderId;
+
+    if (!orderId) return;
+    if (!adminPin) {
+      if (statusEl) statusEl.textContent = "Admin PIN দিন।";
+      return;
+    }
+
+    if (statusEl) statusEl.textContent = "Processing return (" + refundMethod + ")...";
 
     const payload = {
       action: "processPosOrderReturn",
-      orderId: String(orderId).trim(),
-      adminPin: String(adminPin).trim(),
-      reason: "Admin Return"
+      orderId: orderId,
+      refundMethod: refundMethod,
+      returnMethod: refundMethod,
+      adminPin: adminPin,
+      reason: reason
     };
+
+    function onDone(res) {
+      alert((res && res.message) || ("Order #" + orderId + " (" + refundMethod + ") Return সম্পন্ন হয়েছে।"));
+      if (typeof closeModal === "function") {
+        closeModal("orderReturnModal");
+      } else {
+        const modalEl = document.getElementById("orderReturnModal");
+        if (modalEl) {
+          modalEl.classList.remove("active");
+          modalEl.style.display = "none";
+        }
+      }
+      if (typeof loadSalesReport === "function") loadSalesReport(true);
+    }
+
+    function onErr(err) {
+      const msg = "Return ব্যর্থ হয়েছে: " + (err && err.message ? err.message : err);
+      if (statusEl) statusEl.textContent = msg;
+      else alert(msg);
+    }
 
     if (typeof google !== "undefined" && google.script && google.script.run) {
       google.script.run
-        .withSuccessHandler(function(res) {
-          alert((res && res.message) || ("Order #" + orderId + " Returned সফলভাবে সম্পন্ন হয়েছে।"));
-          if (typeof loadSalesReport === "function") loadSalesReport(true);
-        })
-        .withFailureHandler(function(err) {
-          alert("Return ব্যর্থ হয়েছে: " + (err && err.message ? err.message : err));
-        })
+        .withSuccessHandler(onDone)
+        .withFailureHandler(onErr)
         .processPosOrderReturn(payload);
     } else if (typeof GAS_WEB_APP_URL !== "undefined" && GAS_WEB_APP_URL) {
       fetch(GAS_WEB_APP_URL, {
@@ -4257,20 +4383,11 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
         .then(function(r) { return r.json(); })
         .then(function(res) {
           if (res && res.error) throw new Error(res.error);
-          alert((res && res.message) || ("Order #" + orderId + " Returned সফলভাবে সম্পন্ন হয়েছে।"));
-          if (typeof loadSalesReport === "function") loadSalesReport(true);
+          onDone(res);
         })
-        .catch(function(err) {
-          alert("Return ব্যর্থ হয়েছে: " + (err && err.message ? err.message : err));
-        });
+        .catch(onErr);
     }
   }
-  renderPendingQueueBanner();
-  flushPendingQueue();
-  applySavedTopbarLogo();
-  setPaymentMethod('Card (Mada)');
-  initApp();
-  refreshRecipeBomFromSheet(false);
 </script>
 </body>
 </html>
