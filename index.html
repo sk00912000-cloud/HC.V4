@@ -698,6 +698,77 @@
       }
       .modal-actions, .bg-sync-badge { display: none !important; }
     }
+    .cup-side-toolbar {
+    position: fixed;
+    top: 50%;
+    right: -240px;
+    transform: translateY(-50%);
+    width: 210px;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-right: none;
+    border-radius: 14px 0 0 14px;
+    box-shadow: -8px 10px 28px rgba(15, 23, 42, 0.16);
+    padding: 12px;
+    z-index: 950;
+    transition: right 0.22s ease;
+  }
+  .cup-side-toolbar.active {
+    right: 0;
+  }
+  .cup-side-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 8px;
+  }
+  .cup-side-close {
+    border: none;
+    background: #f1f5f9;
+    color: #334155;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .cup-side-btn {
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cup-side-btn:last-child {
+    margin-bottom: 0;
+  }
+  .cup-side-btn.selected-paper {
+    background: #dcfce7;
+    border-color: #15803d;
+    color: #14532d;
+  }
+  .cup-side-btn.selected-glass {
+    background: #e0f2fe;
+    border-color: #0284c7;
+    color: #0c4a6e;
+  }
+  .cup-side-btn.selected-bokor {
+    background: #fef3c7;
+    border-color: #d97706;
+    color: #78350f;
+  }
   </style>
 </head>
 <body>
@@ -1090,7 +1161,25 @@
     </div>
   </div>
 </div>
-
+  <!-- SIDE TOOLBAR: CUP SELECTOR -->
+<div id="cupSideToolbar" class="cup-side-toolbar" aria-label="Cup Selection Toolbar">
+  <div class="cup-side-header">
+    <span>🥤 Select Cup</span>
+    <button type="button" class="cup-side-close" onclick="dismissCupSideToolbar()">✕</button>
+  </div>
+  <button type="button" id="cupBtnPaper" class="cup-side-btn" onclick="selectSideToolbarCup('paper')">
+    <span>Paper Cup</span>
+    <span>9oz</span>
+  </button>
+  <button type="button" id="cupBtnGlass" class="cup-side-btn" onclick="selectSideToolbarCup('glass')">
+    <span>Glass Cup</span>
+    <span>Logo</span>
+  </button>
+  <button type="button" id="cupBtnBokor" class="cup-side-btn" onclick="selectSideToolbarCup('bokor')">
+    <span>Bokor Cup</span>
+    <span>Cup</span>
+  </button>
+</div>
 <script>
   const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxZkt4FUMEPXmISduM8gtLvY2n8V9LBBuW6VvjwlLEIVE2DjVau9afq6Xupfx0HzAWf/exec";
   const DEFAULT_REPO_LOGO = "./hazzat%20logo%203d.jpeg";
@@ -2484,14 +2573,10 @@
 
     return Object.keys(cupMap).map(function(k) { return cupMap[k]; });
   }
-
-  function renderCart() {
+function renderCart() {
     const listEl = document.getElementById('cartItems');
     const totals = calculateTotals();
     const hasOrder = Boolean(cart && cart.length > 0 && Number(totals.count || 0) > 0);
-    const noteEl = document.getElementById('customerNotesInput');
-    const noteText = (noteEl ? noteEl.value : '').trim();
-    const cupPreviewList = hasOrder ? getCartCupPreviewList() : [];
 
     const cartCountEl = document.getElementById('cartCount');
     if (cartCountEl) cartCountEl.innerText = totals.count;
@@ -2518,29 +2603,8 @@
             '<button type="button" class="rm-btn" onclick="removeCartItem(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\')">✕</button></div></div>';
         }).join('');
 
-        const notePreviewHtml = noteText
-          ? '<div style="margin-top:8px; padding:7px 9px; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; font-size:11px; color:#052e16;"><b>📝 Note:</b> ' + escapeHtml(noteText) + '</div>'
-          : '';
-
-const cupPreviewHtml = cupPreviewList.length
-          ? '<div style="margin-top:6px; padding:7px 9px; background:#ecfdf5; border:1px solid #4ade80; border-radius:8px; font-size:11px; color:#15803d;"><b>🥤 Cup Stock:</b> ' +
-              cupPreviewList.map(function(c) {
-                return escapeHtml(c.productName) + ' <b>(-' + escapeHtml(c.deductQty) + ' ' + escapeHtml(c.unit) + ')</b>';
-              }).join(' • ') +
-            '</div>'
-          : '';
-
-        const ingPreviewHtml = '';
-
-        const cupQuickBarHtml = hasOrder
-          ? '<div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">' +
-              '<button type="button" onclick="quickSelectCupNote(\'Paper Cup\')" style="padding:4px 8px; border-radius:6px; border:1px solid #16a34a; background:#dcfce7; color:#14532d; font-size:11px; font-weight:700; cursor:pointer;">+ Paper Cup (Default)</button>' +
-              '<button type="button" onclick="quickSelectCupNote(\'Glass Cup\')" style="padding:4px 8px; border-radius:6px; border:1px solid #0284c7; background:#e0f2fe; color:#0c4a6e; font-size:11px; font-weight:700; cursor:pointer;">+ Glass Cup</button>' +
-              '<button type="button" onclick="quickSelectCupNote(\'Bokor Cup\')" style="padding:4px 8px; border-radius:6px; border:1px solid #d97706; background:#fef3c7; color:#78350f; font-size:11px; font-weight:700; cursor:pointer;">+ Bokor Cup</button>' +
-            '</div>'
-          : '';
-
-        listEl.innerHTML = itemsHtml + notePreviewHtml + cupPreviewHtml + cupQuickBarHtml;      }
+        listEl.innerHTML = itemsHtml;
+      }
     }
 
     const subEl = document.getElementById('subTotalText');
@@ -2564,6 +2628,7 @@ const cupPreviewHtml = cupPreviewList.length
     if (payRowEl) payRowEl.style.display = hasOrder ? '' : 'none';
     if (payOnlyBtn) payOnlyBtn.style.display = hasOrder ? '' : 'none';
     if (payPrintBtn) payPrintBtn.style.display = hasOrder ? '' : 'none';
+    syncCupSideToolbar();
   }
   function quickSelectCupNote(cupLabel) {
     const noteEl = document.getElementById('customerNotesInput');
@@ -2572,6 +2637,89 @@ const cupPreviewHtml = cupPreviewList.length
     const cleaned = current.replace(/\b(no\s+)?(glass(\s+cup)?|bokor(\s+cup)?|paper(\s+cup)?)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
     noteEl.value = cleaned ? (cleaned + ' • ' + cupLabel) : cupLabel;
     renderCart();
+  }
+  let cupToolbarDismissedForCart = false;
+
+  function hasKarakOrTeaInCart() {
+    const items = (typeof cart !== 'undefined' && Array.isArray(cart)) ? cart : [];
+    return items.some(function(entry) {
+      const n = String((entry && entry.name) || '').toLowerCase();
+      return n.indexOf('karak') !== -1 || n.indexOf('tea') !== -1;
+    });
+  }
+
+  function getSelectedCupModeFromNote() {
+    const noteEl = document.getElementById('customerNotesInput');
+    const txt = String((noteEl ? noteEl.value : '') || '').toLowerCase();
+    if (!/\bno\s+glass\b|\bwithout\s+glass\b/.test(txt) && /\bglass\b/.test(txt)) {
+      return 'glass';
+    }
+    if (!/\bno\s+bokor\b|\bwithout\s+bokor\b/.test(txt) && /\bbokor\b/.test(txt)) {
+      return 'bokor';
+    }
+    return 'paper';
+  }
+
+  function syncCupSideToolbar() {
+    const bar = document.getElementById('cupSideToolbar');
+    if (!bar) return;
+
+    const hasDrink = hasKarakOrTeaInCart();
+    if (!hasDrink) {
+      cupToolbarDismissedForCart = false;
+      bar.classList.remove('active');
+      return;
+    }
+
+    const activeMode = getSelectedCupModeFromNote();
+    const btnPaper = document.getElementById('cupBtnPaper');
+    const btnGlass = document.getElementById('cupBtnGlass');
+    const btnBokor = document.getElementById('cupBtnBokor');
+
+    if (btnPaper) {
+      btnPaper.className = 'cup-side-btn' + (activeMode === 'paper' ? ' selected-paper' : '');
+    }
+    if (btnGlass) {
+      btnGlass.className = 'cup-side-btn' + (activeMode === 'glass' ? ' selected-glass' : '');
+    }
+    if (btnBokor) {
+      btnBokor.className = 'cup-side-btn' + (activeMode === 'bokor' ? ' selected-bokor' : '');
+    }
+
+    if (!cupToolbarDismissedForCart) {
+      bar.classList.add('active');
+    }
+  }
+
+  function dismissCupSideToolbar() {
+    cupToolbarDismissedForCart = true;
+    const bar = document.getElementById('cupSideToolbar');
+    if (bar) bar.classList.remove('active');
+  }
+
+  function selectSideToolbarCup(mode) {
+    const labelMap = {
+      paper: 'Paper Cup',
+      glass: 'Glass Cup',
+      bokor: 'Bokor Cup'
+    };
+    const chosenLabel = labelMap[mode] || 'Paper Cup';
+    const noteEl = document.getElementById('customerNotesInput');
+
+    if (noteEl) {
+      const current = (noteEl.value || '').trim();
+      const cleaned = current
+        .replace(/\b(no\s+)?(glass(\s+cup)?|bokor(\s+cup)?|paper(\s+cup)?)\b/gi, '')
+        .replace(/\s*•\s*$/g, '')
+        .replace(/^\s*•\s*/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      noteEl.value = cleaned ? (cleaned + ' • ' + chosenLabel) : chosenLabel;
+    }
+
+    cupToolbarDismissedForCart = false;
+    if (typeof renderCart === 'function') renderCart();
+    syncCupSideToolbar();
   }
   function buildIsoTimestampForReceipt(dateStr, nowObj) {
     const dParts = (dateStr || '').split('-');
