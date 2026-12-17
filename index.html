@@ -3931,7 +3931,7 @@ function renderCart() {
     }).join('') : '<tr><td colspan="3" style="text-align:center;">No stock data</td></tr>');
   }
 
-const RECIPE_BOM_STORAGE_KEY = 'HC_RECIPE_BOM_CACHE_V1';
+  const RECIPE_BOM_STORAGE_KEY = 'HC_RECIPE_BOM_CACHE_V1';
   let SHEET_RECIPE_BOM = { bomById: {}, bomByName: {} };
 
   const MENU_RECIPE_BOM = {
@@ -4287,17 +4287,18 @@ const RECIPE_BOM_STORAGE_KEY = 'HC_RECIPE_BOM_CACHE_V1';
       return map[k];
     });
   }
-function getRefundMethodInstruction(paymentMethod, totalAmount) {
+
+  function getRefundMethodInstruction(paymentMethod, totalAmount) {
     const pm = String(paymentMethod || "Cash").trim().toLowerCase();
     const amt = Number(totalAmount || 0).toFixed(2);
 
     if (pm.indexOf("card") !== -1 || pm.indexOf("mada") !== -1) {
-      return "💳 Card (Mada): Mada টার্মিনালে " + amt + " SAR Refund দিন (ক্যাশ ড্রয়ার থেকে ক্যাশ দেবেন না)।";
+      return "💳 Card (Mada): Mada টার্মিনালে " + amt + " SAR Refund দিন (ক্যাশ ড্রয়ার থেকে ক্যাশ দেবেন না)।";
     }
     if (pm.indexOf("split") !== -1) {
-      return "🔀 Split: অর্ডারের Cash অংশ ড্রয়ার থেকে ফেরত দিন এবং Card অংশ Mada টার্মিনালে Refund দিন।";
+      return "🔀 Split: অর্ডারের Cash অংশ ড্রয়ার থেকে ফেরত দিন এবং Card অংশ Mada টার্মিনালে Refund দিন।";
     }
-    return "💵 Cash: ক্যাশ ড্রয়ার থেকে " + amt + " SAR Cash ফেরত দিন।";
+    return "💵 Cash: ক্যাশ ড্রয়ার থেকে " + amt + " SAR Cash ফেরত দিন।";
   }
 
   let pendingReturnOrder = {
@@ -4322,29 +4323,38 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
         ? "pill-btn btn-green"
         : "pill-btn btn-outline";
     }
+
+    const infoEl = document.getElementById("retOrderInfo");
+    if (infoEl && pendingReturnOrder.orderId) {
+      const inst = getRefundMethodInstruction(pendingReturnOrder.selectedMethod, pendingReturnOrder.totalAmount);
+      infoEl.innerHTML =
+        "<b>Order ID:</b> #" + pendingReturnOrder.orderId + "<br>" +
+        "<b>Original Payment:</b> " + pendingReturnOrder.originalMethod + "<br>" +
+        "<b>Amount:</b> " + Number(pendingReturnOrder.totalAmount || 0).toFixed(2) + " SAR<br>" +
+        "<div style='margin-top:6px; color:#0f766e; font-weight:600;'>" + inst + "</div>";
+    }
   }
 
   function handleAdminOrderReturn(orderId, paymentMethod, totalAmount) {
-    if (!orderId) return;
+    const cleanId = String(orderId || "").trim();
+    if (!cleanId) return;
     const orig = String(paymentMethod || "Card (Mada)").trim();
     const amt = Number(totalAmount || 0);
-
-    // ডিফল্ট সিলেকশন থাকছে, কিন্তু ব্যবহারকারী সহজেই Cash বা Card (Mada) বদলাতে পারবেন
     const defaultChoice = orig.toLowerCase().indexOf("cash") !== -1 ? "Cash" : "Card (Mada)";
 
+    window.activeReturnOrderId = cleanId;
     pendingReturnOrder = {
-      orderId: String(orderId).trim(),
+      orderId: cleanId,
       originalMethod: orig,
       totalAmount: amt,
       selectedMethod: defaultChoice
     };
 
-    const infoEl = document.getElementById("retOrderInfo");
-    if (infoEl) {
-      infoEl.innerHTML =
-        "<b>Order ID:</b> #" + pendingReturnOrder.orderId + "<br>" +
-        "<b>Original Payment:</b> " + orig + "<br>" +
-        "<b>Amount:</b> " + amt.toFixed(2) + " SAR";
+    const modalEl = document.getElementById("orderReturnModal");
+    if (modalEl) {
+      modalEl.setAttribute("data-order-id", cleanId);
+      modalEl.classList.add("active");
+      modalEl.style.display = "flex";
     }
 
     const pinEl = document.getElementById("retAdminPinInput");
@@ -4355,18 +4365,13 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
     if (statusEl) statusEl.textContent = "";
 
     selectReturnMethod(defaultChoice);
-
-    const modalEl = document.getElementById("orderReturnModal");
-    if (modalEl) {
-      modalEl.classList.add("active");
-      modalEl.style.display = "flex";
-    }
   }
 
- function confirmAdminOrderReturn() {
+  function confirmAdminOrderReturn() {
     const pinEl = document.getElementById("retAdminPinInput");
     const reasonEl = document.getElementById("retReasonInput");
     const statusEl = document.getElementById("retStatusMsg");
+    const modalEl = document.getElementById("orderReturnModal");
 
     const adminPin = pinEl ? String(pinEl.value || "").trim() : "";
     const reason = reasonEl ? String(reasonEl.value || "Customer Return").trim() : "Customer Return";
@@ -4376,7 +4381,7 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
 
     const rawOrderId = (typeof pendingReturnOrder !== "undefined" && pendingReturnOrder && pendingReturnOrder.orderId)
       ? pendingReturnOrder.orderId
-      : (window.activeReturnOrderId || "");
+      : (window.activeReturnOrderId || (modalEl ? modalEl.getAttribute("data-order-id") : "") || "");
     const orderId = String(rawOrderId || "").trim();
 
     if (!orderId) {
@@ -4406,16 +4411,16 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
       if (typeof pendingReturnOrder !== "undefined" && pendingReturnOrder) {
         pendingReturnOrder.orderId = "";
       }
+      window.activeReturnOrderId = "";
+      if (modalEl) modalEl.removeAttribute("data-order-id");
       alert((res && res.message) || ("Order #" + orderId + " (" + refundMethod + ") Return সম্পন্ন হয়েছে।"));
       if (typeof closeModal === "function") {
         closeModal("orderReturnModal");
-      } else {
-        const modalEl = document.getElementById("orderReturnModal");
-        if (modalEl) {
-          modalEl.classList.remove("active");
-          modalEl.style.display = "none";
-        }
+      } else if (modalEl) {
+        modalEl.classList.remove("active");
+        modalEl.style.display = "none";
       }
+      if (typeof clearSalesReportCaches === "function") clearSalesReportCaches();
       if (typeof loadSalesReport === "function") loadSalesReport(true);
     }
 
@@ -4425,7 +4430,16 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
       else alert(msg);
     }
 
-    if (typeof google !== "undefined" && google.script && google.script.run) {
+    if (typeof callGasApi === "function") {
+      callGasApi("processPosOrderReturn", payload)
+        .then(function(res) {
+          if (res && (res.ok === false || res.error)) {
+            throw new Error(res.error || res.message || "Return failed");
+          }
+          onDone(res);
+        })
+        .catch(onErr);
+    } else if (typeof google !== "undefined" && google.script && google.script.run) {
       google.script.run
         .withSuccessHandler(onDone)
         .withFailureHandler(onErr)
@@ -4445,9 +4459,9 @@ function getRefundMethodInstruction(paymentMethod, totalAmount) {
         })
         .catch(onErr);
     } else {
-      onErr("Backend endpoint পাওয়া যায়নি।");
+      onErr("Backend endpoint পাওয়া যায়নি।");
     }
-  }  
+  }
   renderPendingQueueBanner();
   flushPendingQueue();
   applySavedTopbarLogo();
