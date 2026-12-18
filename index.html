@@ -8,7 +8,7 @@
   <link rel="icon" type="image/jpeg" href="./hazzat%20logo%203d.jpeg">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@500;700&display=swap" rel="stylesheet">
   <style>
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       font-family: 'Inter', 'Noto Naskh Arabic', sans-serif;
       -webkit-tap-highlight-color: transparent;
@@ -19,7 +19,7 @@
       padding: 0;
       min-height: 100%;
       height: 100%;
-      background: #f0fdf4;
+      background: #ffffff;
       color: #0f172a;
       overscroll-behavior-y: none;
     }
@@ -31,20 +31,20 @@
       height: 100dvh;
       width: 100%;
       overflow: hidden;
+      background: #ffffff;
     }
 
     .topbar {
       background: #ffffff;
-      color: #052e16;
+      color: #0f172a;
       padding: 10px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      border-bottom: 2px solid #22c55e;
+      border-bottom: 1px solid #e2e8f0;
       flex-shrink: 0;
       flex-wrap: wrap;
-      box-shadow: 0 2px 10px rgba(5, 46, 22, 0.06);
     }
 
     .brand-box {
@@ -59,7 +59,7 @@
       font-size: 16px;
       font-weight: 800;
       line-height: 1.15;
-      color: #052e16;
+      color: #0f172a;
     }
 
     .brand-sub {
@@ -77,9 +77,9 @@
     }
 
     .main-nav-btn {
-      border: 1.5px solid #bbf7d0;
-      background: #f0fdf4;
-      color: #052e16;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #0f172a;
       padding: 7px 11px;
       border-radius: 10px;
       font-size: 12px;
@@ -89,15 +89,14 @@
     }
 
     .main-nav-btn:hover {
-      color: #052e16;
-      background: #dcfce7;
-      border-color: #16a34a;
+      border-color: #15803d;
+      color: #15803d;
     }
 
     .main-nav-btn.active {
-      background: #16a34a;
+      background: #15803d;
       color: #ffffff;
-      border-color: #16a34a;
+      border-color: #15803d;
     }
 
     .topbar-right {
@@ -108,9 +107,9 @@
     }
 
     .pill-info {
-      background: #f0fdf4;
-      border: 1px solid #86efac;
-      color: #052e16;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      color: #0f172a;
       padding: 6px 10px;
       border-radius: 8px;
       font-size: 11px;
@@ -121,48 +120,50 @@
     }
 
     .pill-btn {
-      border: none;
+      border: 1px solid #e2e8f0;
       padding: 7px 11px;
       border-radius: 8px;
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
       transition: 0.12s;
+      background: #ffffff;
+      color: #0f172a;
     }
 
-    .btn-green { background: #16a34a; color: #ffffff; }
-    .btn-green:hover { background: #15803d; }
-    .btn-navy { background: #052e16; color: #ffffff; border: 1px solid #86efac; }
-    .btn-outline { background: #ffffff; color: #052e16; border: 1.5px solid #86efac; }
-    .btn-outline:hover { border-color: #16a34a; background: #f0fdf4; color: #15803d; }
-    .btn-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .btn-green { background: #15803d; color: #ffffff; border-color: #15803d; }
+    .btn-green:hover { background: #166534; }
+    .btn-navy { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+    .btn-outline { background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; }
+    .btn-outline:hover { border-color: #15803d; color: #15803d; }
+    .btn-danger { background: #ffffff; color: #991b1b; border: 1px solid #fecaca; }
 
     .bg-sync-badge {
       position: fixed;
       right: 14px;
       bottom: 14px;
       z-index: 950;
-      background: #052e16;
-      color: #ffffff;
-      border: 1px solid #4ade80;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #e2e8f0;
       padding: 7px 12px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
-      box-shadow: 0 8px 20px rgba(22, 163, 74, 0.22);
       display: none;
       align-items: center;
       gap: 6px;
     }
-    .bg-sync-badge.saving { display: flex; background: #15803d; border-color: #86efac; }
-    .bg-sync-badge.saved { display: flex; background: #052e16; border-color: #4ade80; color: #86efac; }
-    .bg-sync-badge.error { display: flex; background: #7f1d1d; border-color: #f87171; }
+    .bg-sync-badge.saving { display: flex; background: #15803d; border-color: #15803d; color: #ffffff; }
+    .bg-sync-badge.saved { display: flex; background: #15803d; border-color: #15803d; color: #ffffff; }
+    .bg-sync-badge.error { display: flex; background: #991b1b; border-color: #991b1b; color: #ffffff; }
 
     .view-section {
       display: none;
       flex: 1;
       overflow: hidden;
       min-height: 0;
+      background: #ffffff;
     }
     .view-section.active {
       display: flex;
@@ -173,14 +174,14 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #dcfce7;
+      background: #ffffff;
       min-height: 0;
     }
 
     .pos-left-rail {
       width: 196px;
       background: #ffffff;
-      border-right: 1px solid #bbf7d0;
+      border-right: 1px solid #e2e8f0;
       display: flex;
       flex-direction: column;
       padding: 12px;
@@ -193,7 +194,7 @@
     .rail-title {
       font-size: 11px;
       font-weight: 800;
-      color: #15803d;
+      color: #64748b;
       text-transform: uppercase;
       letter-spacing: 0.6px;
       margin-bottom: 4px;
@@ -201,10 +202,10 @@
 
     .cat-tile {
       width: 100%;
-      padding: 13px 12px;
-      border-radius: 12px;
-      border: 1.5px solid #bbf7d0;
-      background: #f8fafc;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
       color: #0f172a;
       font-size: 13px;
       font-weight: 700;
@@ -217,12 +218,11 @@
       min-height: 44px;
     }
 
-    .cat-tile:hover { border-color: #16a34a; background: #dcfce7; color: #15803d; }
+    .cat-tile:hover { border-color: #15803d; color: #15803d; }
     .cat-tile.active {
-      background: #16a34a;
+      background: #15803d;
       color: #ffffff;
-      border-color: #16a34a;
-      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
+      border-color: #15803d;
     }
 
     .pos-center-area {
@@ -233,6 +233,7 @@
       overflow: hidden;
       min-width: 0;
       min-height: 0;
+      background: #ffffff;
     }
 
     .pos-toolbar {
@@ -242,26 +243,26 @@
       flex-wrap: wrap;
       background: #ffffff;
       padding: 10px 12px;
-      border-radius: 12px;
-      border: 1.5px solid #bbf7d0;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
       margin-bottom: 12px;
       flex-shrink: 0;
     }
 
     .pos-toolbar select, .pos-toolbar input {
       padding: 9px 12px;
-      border: 1.5px solid #86efac;
+      border: 1px solid #e2e8f0;
       border-radius: 10px;
       font-size: 13px;
-      background: #f0fdf4;
+      background: #ffffff;
       color: #0f172a;
       min-height: 40px;
     }
 
     .pos-toolbar select:disabled {
-      background: #dcfce7;
+      background: #ffffff;
       color: #15803d;
-      border-color: #4ade80;
+      border-color: #15803d;
       font-weight: 800;
     }
 
@@ -280,48 +281,44 @@
 
     .touch-card {
       background: #ffffff;
-      border: 1.5px solid #bbf7d0;
-      border-radius: 14px;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
       padding: 10px;
       cursor: pointer;
-      text-align: left;
+      text-align: center;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      min-height: 152px;
-      transition: 0.12s;
-      box-shadow: 0 2px 6px rgba(22, 163, 74, 0.06);
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 132px;
+      box-shadow: none;
       touch-action: manipulation;
     }
 
-    .touch-card:hover {
-      border-color: #16a34a;
-      transform: translateY(-1px);
-      box-shadow: 0 6px 16px rgba(22, 163, 74, 0.16);
-    }
-
-    .touch-card:active {
-      transform: scale(0.98);
-      background: #dcfce7;
+    .touch-card:hover { border-color: #15803d; }
+    .touch-card.active, .touch-card.selected {
+      background: #15803d;
+      border-color: #15803d;
+      color: #ffffff;
     }
 
     .tc-thumb-wrap {
       width: 100%;
-      height: 74px;
-      border-radius: 10px;
-      background: #ecfdf5;
-      border: 1px solid #bbf7d0;
+      height: 82px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: none;
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      margin-bottom: 7px;
+      margin-bottom: 8px;
       position: relative;
     }
 
     .tc-thumb-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .tc-icon { font-size: 26px; line-height: 1; }
-    .tc-name { font-size: 13px; font-weight: 700; color: #0f172a; line-height: 1.25; }
+    .tc-icon { font-size: 24px; line-height: 1; }
+    .tc-name { font-size: 13px; font-weight: 700; color: inherit; line-height: 1.25; }
     .tc-name-ar {
       font-family: 'Noto Naskh Arabic', sans-serif;
       font-size: 12px;
@@ -330,19 +327,19 @@
       line-height: 1.3;
       margin-top: 2px;
       direction: rtl;
-      text-align: left;
+      text-align: center;
     }
-    .tc-cat { font-size: 10px; color: #64748b; margin-top: 2px; }
-    .tc-price { font-size: 14px; font-weight: 800; color: #16a34a; margin-top: 6px; }
+    .touch-card.active .tc-name-ar, .touch-card.selected .tc-name-ar { color: #ffffff; }
+    .tc-cat, .tc-price { display: none; }
 
     .pos-right-cart {
       width: 390px;
       max-width: 42vw;
       background: #ffffff;
-      border-left: 1px solid #bbf7d0;
+      border-left: 1px solid #e2e8f0;
       display: flex;
       flex-direction: column;
-      padding: 10px 12px;
+      padding: 12px;
       overflow: hidden;
       flex-shrink: 0;
       min-height: 0;
@@ -353,15 +350,15 @@
       justify-content: space-between;
       align-items: center;
       padding-bottom: 8px;
-      border-bottom: 1.5px solid #bbf7d0;
+      border-bottom: 1px solid #e2e8f0;
       flex-shrink: 0;
     }
 
     .cart-top h3 { margin: 0; font-size: 14px; font-weight: 800; color: #0f172a; }
 
     .order-meta-box {
-      background: #f0fdf4;
-      border: 1.5px solid #bbf7d0;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
       border-radius: 10px;
       padding: 8px;
       margin-top: 8px;
@@ -372,21 +369,20 @@
     .ot-btn {
       padding: 8px 4px;
       border-radius: 8px;
-      border: 1.5px solid #86efac;
+      border: 1px solid #e2e8f0;
       background: #ffffff;
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
       color: #0f172a;
-      transition: 0.12s;
       min-height: 36px;
     }
-    .ot-btn.active { background: #16a34a; color: #ffffff; border-color: #16a34a; }
+    .ot-btn.active { background: #15803d; color: #ffffff; border-color: #15803d; }
 
     .cart-note-input {
       width: 100%;
       padding: 6px 9px;
-      border: 1.5px solid #86efac;
+      border: 1px solid #e2e8f0;
       border-radius: 8px;
       font-size: 11px;
       background: #ffffff;
@@ -396,8 +392,8 @@
     .car-info-box {
       display: none;
       margin-top: 6px;
-      background: #dcfce7;
-      border: 1px solid #4ade80;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
       border-radius: 8px;
       padding: 6px;
     }
@@ -418,7 +414,7 @@
       justify-content: space-between;
       gap: 8px;
       padding: 7px 6px;
-      border-bottom: 1px dashed #bbf7d0;
+      border-bottom: 1px solid #f1f5f9;
     }
 
     .ci-thumb {
@@ -426,9 +422,9 @@
       height: 36px;
       border-radius: 8px;
       object-fit: cover;
-      border: 1px solid #86efac;
+      border: 1px solid #e2e8f0;
       flex-shrink: 0;
-      background: #dcfce7;
+      background: #ffffff;
     }
 
     .ci-info { flex: 1; }
@@ -447,42 +443,42 @@
       width: 30px;
       height: 30px;
       border-radius: 8px;
-      border: 1.5px solid #86efac;
-      background: #f0fdf4;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
       color: #0f172a;
       font-weight: 800;
       font-size: 14px;
       cursor: pointer;
     }
-    .q-btn:hover { border-color: #16a34a; background: #dcfce7; color: #15803d; }
+    .q-btn:hover { border-color: #15803d; color: #15803d; }
 
     .rm-btn {
       width: 28px;
       height: 30px;
       border-radius: 8px;
-      border: none;
-      background: #fee2e2;
+      border: 1px solid #fecaca;
+      background: #ffffff;
       color: #991b1b;
       font-weight: 800;
       cursor: pointer;
     }
 
-    .cart-footer { border-top: 1.5px solid #bbf7d0; padding-top: 8px; flex-shrink: 0; }
+    .cart-footer { border-top: 1px solid #e2e8f0; padding-top: 8px; flex-shrink: 0; }
     .disc-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
     .disc-row select, .disc-row input {
       padding: 6px 8px;
-      border: 1.5px solid #86efac;
+      border: 1px solid #e2e8f0;
       border-radius: 8px;
       font-size: 12px;
       color: #0f172a;
-      background: #f0fdf4;
+      background: #ffffff;
     }
 
     .pay-methods { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 6px; }
     .pm-btn {
       padding: 9px 4px;
       border-radius: 9px;
-      border: 1.5px solid #86efac;
+      border: 1px solid #e2e8f0;
       background: #ffffff;
       font-size: 11px;
       font-weight: 700;
@@ -490,12 +486,12 @@
       color: #0f172a;
       min-height: 38px;
     }
-    .pm-btn.active { background: #052e16; color: #ffffff; border-color: #052e16; }
+    .pm-btn.active { background: #15803d; color: #ffffff; border-color: #15803d; }
 
     .split-box {
       display: none;
-      background: #dcfce7;
-      border: 1px solid #4ade80;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
       border-radius: 8px;
       padding: 8px;
       margin-bottom: 6px;
@@ -505,7 +501,7 @@
     .split-grid input {
       width: 100%;
       padding: 6px 8px;
-      border: 1px solid #4ade80;
+      border: 1px solid #e2e8f0;
       border-radius: 6px;
       font-size: 12px;
       font-weight: 700;
@@ -518,7 +514,7 @@
       font-size: 15px;
       font-weight: 800;
       color: #0f172a;
-      border-top: 1px solid #bbf7d0;
+      border-top: 1px solid #e2e8f0;
       padding-top: 4px;
       margin-top: 4px;
     }
@@ -528,27 +524,27 @@
       width: 100%;
       padding: 12px 10px;
       border: none;
-      border-radius: 12px;
-      background: #052e16;
+      border-radius: 10px;
+      background: #0f172a;
       color: #ffffff;
       font-size: 13px;
       font-weight: 800;
       cursor: pointer;
     }
-    .btn-pay-only:hover { background: #14532d; }
+    .btn-pay-only:hover { opacity: 0.92; }
 
     .btn-pay-print {
       width: 100%;
       padding: 12px 10px;
       border: none;
-      border-radius: 12px;
-      background: #16a34a;
+      border-radius: 10px;
+      background: #15803d;
       color: #ffffff;
       font-size: 13px;
       font-weight: 800;
       cursor: pointer;
     }
-    .btn-pay-print:hover { background: #15803d; }
+    .btn-pay-print:hover { background: #166534; }
 
     #posStatus { text-align: center; font-size: 11px; font-weight: 700; margin-top: 5px; min-height: 14px; }
 
@@ -560,7 +556,7 @@
         flex-direction: row;
         align-items: center;
         border-right: none;
-        border-bottom: 1px solid #bbf7d0;
+        border-bottom: 1px solid #e2e8f0;
         padding: 8px 12px;
         overflow-x: auto;
         overflow-y: hidden;
@@ -569,62 +565,62 @@
       .cat-tile { width: auto; white-space: nowrap; padding: 9px 12px; min-height: 38px; }
       .pos-center-area { flex: none; overflow: visible; padding: 10px; }
       .pos-grid { max-height: 48vh; }
-      .pos-right-cart { width: 100%; max-width: 100%; border-left: none; border-top: 2px solid #22c55e; overflow: visible; }
+      .pos-right-cart { width: 100%; max-width: 100%; border-left: none; border-top: 1px solid #e2e8f0; overflow: visible; }
       .cart-list { max-height: 220px; }
     }
 
-    .scroll-view { flex: 1; overflow-y: auto; padding: 16px; width: 100%; }
+    .scroll-view { flex: 1; overflow-y: auto; padding: 16px; width: 100%; background: #ffffff; }
     .card-panel {
       max-width: 980px;
       margin: 0 auto 16px;
       background: #ffffff;
-      border-radius: 16px;
+      border-radius: 12px;
       padding: 18px;
-      border: 1.5px solid #bbf7d0;
-      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.06);
+      border: 1px solid #e2e8f0;
+      box-shadow: none;
     }
     .card-panel.narrow { max-width: 560px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
     label.fld-lbl { display: block; font-size: 11px; font-weight: 700; color: #334155; margin-top: 10px; margin-bottom: 4px; }
-    .inp { width: 100%; padding: 10px; border: 1.5px solid #86efac; border-radius: 10px; font-size: 13px; background: #f0fdf4; color: #0f172a; }
-    .inp:disabled { background: #dcfce7; color: #0f172a; font-weight: 700; }
-    .transfer-box { background: #dcfce7; border: 1.5px solid #4ade80; padding: 10px; border-radius: 10px; margin-top: 10px; display: none; }
-    .btn-full { width: 100%; padding: 13px; background: #16a34a; color: #ffffff; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; margin-top: 14px; cursor: pointer; }
-    .btn-full:hover { background: #15803d; }
+    .inp { width: 100%; padding: 10px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 13px; background: #ffffff; color: #0f172a; }
+    .inp:disabled { background: #ffffff; color: #0f172a; font-weight: 700; }
+    .transfer-box { background: #ffffff; border: 1px solid #e2e8f0; padding: 10px; border-radius: 10px; margin-top: 10px; display: none; }
+    .btn-full { width: 100%; padding: 13px; background: #15803d; color: #ffffff; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; margin-top: 14px; cursor: pointer; }
+    .btn-full:hover { background: #166534; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
-    th { text-align: left; color: #15803d; padding: 8px; border-bottom: 1.5px solid #86efac; background: #dcfce7; font-weight: 700; }
-    td { padding: 8px; border-bottom: 1px solid #dcfce7; color: #0f172a; }
-    .tbl-thumb { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; border: 1px solid #86efac; background: #dcfce7; display: block; }
-    .badge { padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; background: #dcfce7; color: #15803d; }
-    .badge-ret { background: #fee2e2; color: #991b1b; }
-    .stock-ok { padding: 3px 8px; border-radius: 6px; font-weight: 700; background: #dcfce7; color: #15803d; }
-    .stock-low { padding: 3px 8px; border-radius: 6px; font-weight: 700; background: #fee2e2; color: #991b1b; }
-    .kpi-box { background: #f0fdf4; border: 1.5px solid #bbf7d0; border-radius: 12px; padding: 14px; }
+    th { text-align: left; color: #15803d; padding: 8px; border-bottom: 1px solid #e2e8f0; background: #ffffff; font-weight: 700; }
+    td { padding: 8px; border-bottom: 1px solid #f1f5f9; color: #0f172a; }
+    .tbl-thumb { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; border: 1px solid #e2e8f0; background: #ffffff; display: block; }
+    .badge { padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; background: #ffffff; border: 1px solid #e2e8f0; color: #15803d; }
+    .badge-ret { background: #ffffff; border-color: #fecaca; color: #991b1b; }
+    .stock-ok { padding: 3px 8px; border-radius: 6px; font-weight: 700; color: #15803d; }
+    .stock-low { padding: 3px 8px; border-radius: 6px; font-weight: 700; color: #991b1b; }
+    .kpi-box { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
     .kpi-title { font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; }
     .kpi-val { font-size: 20px; font-weight: 800; color: #0f172a; margin-top: 4px; }
 
     .img-picker-box {
-      margin-top: 12px; background: #dcfce7; border: 1.5px solid #86efac;
-      border-radius: 12px; padding: 12px;
+      margin-top: 12px; background: #ffffff; border: 1px solid #e2e8f0;
+      border-radius: 10px; padding: 12px;
     }
     .img-picker-flex { display: flex; gap: 12px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
     .img-preview-box {
-      width: 78px; height: 78px; border-radius: 12px; border: 1.5px solid #4ade80;
+      width: 78px; height: 78px; border-radius: 10px; border: 1px solid #e2e8f0;
       background: #ffffff; display: flex; align-items: center; justify-content: center;
       overflow: hidden; flex-shrink: 0; font-size: 28px;
     }
     .img-preview-box img { width: 100%; height: 100%; object-fit: cover; }
 
     .modal-backdrop {
-      display: none; position: fixed; inset: 0; background: rgba(5, 46, 22, 0.72);
+      display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
       z-index: 1000; align-items: center; justify-content: center; padding: 14px;
     }
     .modal-backdrop.open { display: flex; }
     .modal-card {
-      background: #ffffff; border-radius: 16px; max-width: 420px; width: 100%;
-      padding: 18px; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.3); max-height: 92vh; overflow-y: auto;
-      border: 1.5px solid #bbf7d0;
+      background: #ffffff; border-radius: 12px; max-width: 420px; width: 100%;
+      padding: 18px; box-shadow: none; max-height: 92vh; overflow-y: auto;
+      border: 1px solid #e2e8f0;
     }
     .modal-card.wide { max-width: 640px; }
     .modal-card.receipt-modal { max-width: 390px; }
@@ -652,14 +648,14 @@
       font-size: 12px; font-weight: 700; margin-bottom: 6px; color: #000;
     }
     .z-order-box {
-      border: 2px solid #000; border-radius: 6px; padding: 6px 8px;
+      border: 1.5px solid #000; border-radius: 6px; padding: 6px 8px;
       text-align: center; font-size: 18px; font-weight: 800; margin: 6px 0 8px; letter-spacing: 0.3px;
     }
     .z-meta-row {
       display: flex; justify-content: space-between; font-size: 10.5px; margin: 2px 0; gap: 6px;
     }
     .z-meta-note {
-      background: #f0fdf4; border-left: 2.5px solid #000; padding: 3px 6px;
+      background: #ffffff; border-left: 2.5px solid #000; padding: 3px 6px;
       margin: 4px 0; font-size: 10.5px; font-weight: 600; word-break: break-word;
     }
     .z-hr { border-top: 1px dashed #000; margin: 7px 0; }
@@ -705,10 +701,10 @@
     transform: translateY(-50%);
     width: 210px;
     background: #ffffff;
-    border: 1.5px solid #cbd5e1;
+    border: 1px solid #e2e8f0;
     border-right: none;
-    border-radius: 14px 0 0 14px;
-    box-shadow: -8px 10px 28px rgba(15, 23, 42, 0.16);
+    border-radius: 12px 0 0 12px;
+    box-shadow: none;
     padding: 12px;
     z-index: 950;
     transition: right 0.22s ease;
@@ -726,8 +722,8 @@
     margin-bottom: 8px;
   }
   .cup-side-close {
-    border: none;
-    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
     color: #334155;
     width: 22px;
     height: 22px;
@@ -741,8 +737,8 @@
     padding: 8px 10px;
     margin-bottom: 6px;
     border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
     color: #0f172a;
     font-size: 12px;
     font-weight: 700;
@@ -755,19 +751,19 @@
     margin-bottom: 0;
   }
   .cup-side-btn.selected-paper {
-    background: #dcfce7;
+    background: #15803d;
     border-color: #15803d;
-    color: #14532d;
+    color: #ffffff;
   }
   .cup-side-btn.selected-glass {
-    background: #e0f2fe;
-    border-color: #0284c7;
-    color: #0c4a6e;
+    background: #15803d;
+    border-color: #15803d;
+    color: #ffffff;
   }
   .cup-side-btn.selected-bokor {
-    background: #fef3c7;
-    border-color: #d97706;
-    color: #78350f;
+    background: #15803d;
+    border-color: #15803d;
+    color: #ffffff;
   }
   </style>
 </head>
@@ -776,7 +772,7 @@
   <div class="topbar">
     <div class="brand-box">
       <div id="hcBrandLogoWrap"
-           style="width:44px; height:44px; border-radius:50%; border:1.5px solid #d97706; background:#fffbeb; display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; box-shadow:0 3px 8px rgba(180,83,9,0.2);">
+           style="width:44px; height:44px; border-radius:50%; border:1px solid #e2e8f0; background:#ffffff; display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden;">
         <img id="hcBrandLogo"
              src="./hazzat%20logo%203d.jpeg"
              alt="Hazzat Chapati Logo"
@@ -784,7 +780,7 @@
              onload="this.style.display='block'; document.getElementById('hcFallbackMonogram').style.display='none';"
              onerror="this.style.display='none'; document.getElementById('hcFallbackMonogram').style.display='flex';">
         <span id="hcFallbackMonogram"
-              style="width:100%; height:100%; display:none; align-items:center; justify-content:center; font-weight:800; font-size:15px; color:#064e3b; letter-spacing:0.5px;">HC</span>
+              style="width:100%; height:100%; display:none; align-items:center; justify-content:center; font-weight:800; font-size:15px; color:#15803d; letter-spacing:0.5px;">HC</span>
       </div>
       <div>
         <h1 class="brand-title">Hazzat Chapati</h1>
@@ -812,7 +808,7 @@
       <button type="button" class="main-nav-btn" id="navDash" onclick="switchView('dash')">📦 Live Stock</button>
     </div>
 
-  <div class="topbar-right">
+    <div class="topbar-right">
       <div class="pill-info" id="shiftBadge">⏱️ Shift: Checking...</div>
       <button type="button" class="pill-btn btn-green" id="shiftActionBtn" onclick="openShiftModal()">Shift Open / Close</button>
       <div class="pill-info" id="cashierBadge">👤 Not Logged In</div>
@@ -832,7 +828,7 @@
 
       <div class="pos-center-area">
         <div class="pos-toolbar">
-          <select id="posBranch" onchange="onPosBranchChange()" disabled title="Cashier অনুযায়ী ব্রাঞ্চ অটো-সিলেক্ট হয়">
+          <select id="posBranch" onchange="onPosBranchChange()" disabled title="Cashier অনুযায়ী ব্রাঞ্চ অটো-সিলেক্ট হয়">
             <option value="BLVD.1">BLVD.1</option>
             <option value="BLVD.2">BLVD.2</option>
           </select>
@@ -850,7 +846,7 @@
           <button type="button" class="pill-btn btn-outline" onclick="clearCart()">Clear</button>
         </div>
 
-<div class="order-meta-box">
+        <div class="order-meta-box">
           <div class="order-type-grid">
             <button type="button" class="ot-btn active" id="otTakeaway" onclick="setOrderType('Takeaway')">🛍️ Takeaway</button>
             <button type="button" class="ot-btn" id="otDriveThru" onclick="setOrderType('Drive Thru')">🚗 Drive Thru</button>
@@ -931,8 +927,8 @@
 
         <div class="grid-4" style="margin-top:14px;">
           <div class="kpi-box"><div class="kpi-title">Net Sales</div><div class="kpi-val" id="kpiTotal">0.00 SAR</div></div>
-          <div class="kpi-box"><div class="kpi-title">Cash Sales</div><div class="kpi-val" style="color:#052e16;" id="kpiCash">0.00 SAR</div></div>
-          <div class="kpi-box"><div class="kpi-title">Card (Mada) Sales</div><div class="kpi-val" style="color:#16a34a;" id="kpiCard">0.00 SAR</div></div>
+          <div class="kpi-box"><div class="kpi-title">Cash Sales</div><div class="kpi-val" style="color:#0f172a;" id="kpiCash">0.00 SAR</div></div>
+          <div class="kpi-box"><div class="kpi-title">Card (Mada) Sales</div><div class="kpi-val" style="color:#15803d;" id="kpiCard">0.00 SAR</div></div>
           <div class="kpi-box"><div class="kpi-title">Orders / Returned</div><div class="kpi-val" id="kpiOrders">0 / 0</div></div>
         </div>
       </div>
@@ -997,7 +993,7 @@
         <div class="grid-2">
           <div><label class="fld-lbl">DATE</label><input type="date" id="date" class="inp"></div>
           <div>
-            <label class="fld-lbl">BRANCH <span id="lockBtn" onclick="toggleBranchLock()" style="color:#16a34a; cursor:pointer; float:right;">🔒 Lock</span></label>
+            <label class="fld-lbl">BRANCH <span id="lockBtn" onclick="toggleBranchLock()" style="color:#15803d; cursor:pointer; float:right;">🔒 Lock</span></label>
             <select id="branch" class="inp" onchange="onBranchChange()"></select>
           </div>
         </div>
@@ -1150,17 +1146,6 @@
   </div>
 </div>
 
-<!-- MODAL: RECEIPT / SHIFT SUMMARY -->
-<div class="modal-backdrop" id="receiptModal">
-  <div class="modal-card receipt-modal">
-    <div class="receipt-80mm" id="receiptPrintArea"></div>
-    <div class="modal-actions">
-      <button type="button" class="pill-btn btn-green" style="flex:1; padding:10px;" onclick="window.print()">🖨️ Print</button>
-      <button type="button" class="pill-btn btn-outline" style="flex:1; padding:10px;" onclick="closeModal('receiptModal')">Close</button>
-    </div>
-  </div>
-</div>
-
 <!-- SIDE TOOLBAR: CUP SELECTOR -->
 <div id="cupSideToolbar" class="cup-side-toolbar" aria-label="Cup Selection Toolbar">
   <div class="cup-side-header">
@@ -1196,7 +1181,7 @@
 <div class="modal-backdrop" id="orderReturnModal">
   <div class="modal-card">
     <h3 class="modal-title">↩️ Order Return / Refund</h3>
-    <div id="retOrderInfo" style="font-size:13px; line-height:1.6; margin-bottom:10px; background:#f8fafc; padding:10px; border-radius:8px;"></div>
+    <div id="retOrderInfo" style="font-size:13px; line-height:1.6; margin-bottom:10px; background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:8px;"></div>
 
     <label class="fld-lbl">REFUND METHOD (কাস্টমারকে কীভাবে ফেরত দিচ্ছেন?)</label>
     <div style="display:flex; gap:10px; margin-bottom:10px;">
@@ -1217,7 +1202,6 @@
     </div>
   </div>
 </div>
-
 <script>
   const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxZkt4FUMEPXmISduM8gtLvY2n8V9LBBuW6VvjwlLEIVE2DjVau9afq6Xupfx0HzAWf/exec";
   const DEFAULT_REPO_LOGO = "./hazzat%20logo%203d.jpeg";
@@ -2567,6 +2551,7 @@ function applyBranchToPosSelect(targetBranch) {
         const imgUrl = getCategoryCardImage(cat, items);
         const fallbackIcon = getCategoryIcon(cat);
         const arTitle = getCategoryArabicTitle(cat);
+        const isActiveCat = catVal.toLowerCase() === cat.toLowerCase();
         const thumbHtml = imgUrl
           ? '<img class="tc-thumb-img" src="' + escapeHtml(imgUrl) + '" alt="' + escapeHtml(cat) + '" onerror="this.style.display=\'none\'; if(this.nextElementSibling) this.nextElementSibling.style.display=\'inline-flex\';"><span class="tc-icon" style="display:none; align-items:center; justify-content:center;">' + fallbackIcon + '</span>'
           : '<span class="tc-icon">' + fallbackIcon + '</span>';
@@ -2575,7 +2560,7 @@ function applyBranchToPosSelect(targetBranch) {
           ? '<div class="tc-name-ar" dir="rtl">' + escapeHtml(arTitle) + '</div>'
           : '';
 
-        return '<button type="button" class="touch-card" onclick="selectPosCategoryCard(\'' + escapeHtml(cat.replace(/'/g, "\\'")) + '\')">' +
+        return '<button type="button" class="touch-card' + (isActiveCat ? ' active' : '') + '" onclick="selectPosCategoryCard(\'' + escapeHtml(cat.replace(/'/g, "\\'")) + '\')">' +
           '<div>' +
             '<div class="tc-thumb-wrap">' + thumbHtml + '</div>' +
             '<div class="tc-name">' + escapeHtml(cat) + '</div>' +
@@ -2597,14 +2582,19 @@ function applyBranchToPosSelect(targetBranch) {
     });
 
     const backBtnHtml = hasSelectedCategory
-      ? '<div style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">' +
-          '<button type="button" onclick="selectPosCategoryCard(\'ALL\')" style="padding:7px 14px; border-radius:9px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:700; cursor:pointer;">← Categories</button>' +
-          '<div style="font-weight:800; color:#0f172a;">' + escapeHtml(catVal) + '</div>' +
+      ? '<div style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; background:#ffffff; border:1px solid #e2e8f0; border-radius:10px;">' +
+          '<button type="button" onclick="selectPosCategoryCard(\'ALL\')" style="padding:7px 14px; border-radius:8px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; font-weight:700; cursor:pointer;">← Categories</button>' +
+          '<div style="font-weight:800; color:#15803d;">' + escapeHtml(catVal) + '</div>' +
         '</div>'
       : '';
 
+    const activeCartIds = (typeof cart !== 'undefined' && Array.isArray(cart))
+      ? cart.map(function(c) { return String(c.id); })
+      : [];
+
     const cardsHtml = list.length ? list.map(function(item) {
       const fallbackIcon = getCategoryIcon(item.category);
+      const isSelected = activeCartIds.indexOf(String(item.id)) !== -1;
       const thumbHtml = item.image
         ? '<img class="tc-thumb-img" src="' + escapeHtml(item.image) + '" alt="' + escapeHtml(item.name) + '" onerror="this.style.display=\'none\'; if(this.nextElementSibling) this.nextElementSibling.style.display=\'inline-flex\';"><span class="tc-icon" style="display:none; align-items:center; justify-content:center;">' + fallbackIcon + '</span>'
         : '<span class="tc-icon">' + fallbackIcon + '</span>';
@@ -2613,20 +2603,18 @@ function applyBranchToPosSelect(targetBranch) {
         ? '<div class="tc-name-ar" dir="rtl">' + escapeHtml(item.nameAr) + '</div>'
         : '';
 
-      return '<button type="button" class="touch-card" onclick="addToCart(\'' + escapeHtml(String(item.id).replace(/'/g, "\\'")) + '\')">' +
+      return '<button type="button" class="touch-card' + (isSelected ? ' selected' : '') + '" onclick="addToCart(\'' + escapeHtml(String(item.id).replace(/'/g, "\\'")) + '\')">' +
         '<div>' +
           '<div class="tc-thumb-wrap">' + thumbHtml + '</div>' +
           '<div class="tc-name">' + escapeHtml(item.name) + '</div>' +
           arLine +
-          '<div class="tc-cat">' + escapeHtml(item.category) + '</div>' +
         '</div>' +
-        '<div class="tc-price">' + item.price.toFixed(2) + ' SAR</div>' +
       '</button>';
     }).join('') : '<div style="grid-column:1/-1; text-align:center; color:#64748b; padding:30px;">No menu items found</div>';
 
     gridEl.innerHTML = backBtnHtml + cardsHtml;
   }
-
+  
   function setOrderType(type) {
     const cleanType = String(type || 'Takeaway').trim();
     orderType = cleanType;
