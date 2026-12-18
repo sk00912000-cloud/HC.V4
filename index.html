@@ -2523,7 +2523,7 @@ function applyBranchToPosSelect(targetBranch) {
     }
   }
 
-  function renderPosMenu() {
+ function renderPosMenu() {
     const searchEl = document.getElementById('posSearch');
     const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
     const gridEl = document.getElementById('posMenuGrid');
@@ -2582,7 +2582,7 @@ function applyBranchToPosSelect(targetBranch) {
     });
 
     const backBtnHtml = hasSelectedCategory
-      ? '<div style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; background:#ffffff; border:1px solid #e2e8f0; border-radius:10px;">' +
+      ? '<div style="grid-column:1/-1; position:sticky; top:0; z-index:20; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; background:#ffffff; border:1px solid #e2e8f0; border-radius:10px;">' +
           '<button type="button" onclick="selectPosCategoryCard(\'ALL\')" style="padding:7px 14px; border-radius:8px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; font-weight:700; cursor:pointer;">← Categories</button>' +
           '<div style="font-weight:800; color:#15803d;">' + escapeHtml(catVal) + '</div>' +
         '</div>'
