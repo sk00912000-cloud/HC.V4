@@ -2777,6 +2777,27 @@ function renderCart() {
       }
     }
 
+    const discVal = parseFloat((document.getElementById('discountVal') || {}).value) || 0;
+    const discRowEl = document.querySelector('.disc-row');
+    let discNoteEl = document.getElementById('discountNoteInput');
+    if (!discNoteEl && discRowEl && discRowEl.parentNode) {
+      discNoteEl = document.createElement('input');
+      discNoteEl.type = 'text';
+      discNoteEl.id = 'discountNoteInput';
+      discNoteEl.className = 'cart-note-input';
+      discNoteEl.placeholder = '🏷️ Discount reason / note (e.g. Staff, VIP)...';
+      discNoteEl.style.marginBottom = '6px';
+      discNoteEl.style.display = 'none';
+      discRowEl.parentNode.insertBefore(discNoteEl, discRowEl.nextSibling);
+    }
+    if (discNoteEl) {
+      const showDiscNote = hasOrder && (discVal > 0 || Number(totals.discount || 0) > 0);
+      discNoteEl.style.display = showDiscNote ? 'block' : 'none';
+      if (!showDiscNote && !hasOrder) {
+        discNoteEl.value = '';
+      }
+    }
+
     const subEl = document.getElementById('subTotalText');
     const discEl = document.getElementById('discText');
     const vatEl = document.getElementById('vatPreviewText');
@@ -2800,6 +2821,7 @@ function renderCart() {
     if (payPrintBtn) payPrintBtn.style.display = hasOrder ? '' : 'none';
     syncCupSideToolbar();
   }
+  
   function quickSelectCupNote(cupLabel) {
     const noteEl = document.getElementById('customerNotesInput');
     if (!noteEl) return;
@@ -3161,8 +3183,10 @@ function renderCart() {
     const totals = calculateTotals();
     const noteEl = document.getElementById('customerNotesInput');
     const carEl = document.getElementById('driveThruCarInput');
+    const discNoteEl = document.getElementById('discountNoteInput');
     const customerNote = (noteEl ? noteEl.value : '').trim();
     const carInfo = (orderType === 'Drive Thru') ? (carEl ? carEl.value : '').trim() : '';
+    const discountNote = (totals.discount > 0 && discNoteEl) ? discNoteEl.value.trim() : '';
 
     let splitCash = 0, paymentLabel = paymentMethod;
     if (paymentMethod === 'Split') {
@@ -3181,7 +3205,7 @@ function renderCart() {
     const dateVal = (posDateEl && posDateEl.value) ? posDateEl.value : todayIso;
     const timeStr = nowObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-   const cupDeductionsMap = {};
+    const cupDeductionsMap = {};
     const snapItems = cart.map(function(c) {
       const itemCups = resolveOrderCupDeductions(c, { customerNote: customerNote, orderType: orderType });
       itemCups.forEach(function(cup) {
@@ -3211,6 +3235,10 @@ function renderCart() {
     });
     const ingredientDeductions = buildOrderIngredientDeductions(snapItems, customerNote, orderType);
 
+    const combinedNote = discountNote
+      ? (customerNote ? customerNote + ' | Discount: ' + discountNote : 'Discount: ' + discountNote)
+      : customerNote;
+
     const receiptPayload = {
       orderId: tempOrderId,
       date: dateVal,
@@ -3219,7 +3247,8 @@ function renderCart() {
       branch: br,
       cashier: currentCashier ? currentCashier.name : '',
       orderType: orderType,
-      customerNote: customerNote,
+      customerNote: combinedNote,
+      discountNote: discountNote,
       carInfo: carInfo,
       items: snapItems,
       cupDeductions: cupDeductions,
@@ -3239,7 +3268,8 @@ function renderCart() {
       cashier: currentCashier ? currentCashier.name : '',
       shiftId: activeShift.shiftId || '',
       orderType: orderType,
-      customerNote: customerNote,
+      customerNote: combinedNote,
+      discountNote: discountNote,
       carInfo: carInfo,
       items: snapItems,
       cupDeductions: cupDeductions,
@@ -3252,9 +3282,13 @@ function renderCart() {
       shouldPrint: Boolean(shouldPrint)
     };
     clearCart();
+    if (discNoteEl) {
+      discNoteEl.value = '';
+      discNoteEl.style.display = 'none';
+    }
     clearSalesReportCaches();
     if (st) {
-      st.style.color = '#16a34a';
+      st.style.color = '#15803d';
       st.innerText = '✅ Order completed (' + tempOrderId + ') — syncing...';
     }
     if (shouldPrint) openOrderReceipt(receiptPayload);
