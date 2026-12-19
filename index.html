@@ -4065,6 +4065,25 @@ function renderCart() {
     }
   }
 
+ const PRODUCT_NAME_ALIASES = {
+    'chips oman': 'Chips oman 1*92pkt',
+    'chips oman 1*92pkt': 'Chips oman 1*92pkt'
+  };
+
+  function canonicalizeProductName(name) {
+    const raw = String(name || '').trim();
+    const key = raw.toLowerCase();
+    return PRODUCT_NAME_ALIASES[key] || raw;
+  }
+
+  function normalizeBomUnit(unit) {
+    const u = String(unit || '').trim().toLowerCase();
+    if (u === 'pcs' || u === 'pc' || u === 'pack' || u === 'pkt') return 'Pcs';
+    if (u === 'g' || u === 'gram' || u === 'grams') return 'g';
+    if (u === 'ml') return 'ml';
+    return String(unit || 'Pcs').trim();
+  }
+
   function renderDashboard() {
     const dashCatEl = document.getElementById('dashCat');
     const dashSearchEl = document.getElementById('dashSearch');
@@ -4086,15 +4105,24 @@ function renderCart() {
     setElHtml('dashBody', tagged.items.length ? tagged.items.map(function(i) {
       const stockVal = Number(i.netStock !== undefined ? i.netStock : (i.net || 0));
       const unitStr = i.unit || 'Pcs';
+      const rowBranch = i.branch || INVENTORY_BRANCH;
       const lowClass = i.isLowStock ? 'stock-low' : 'stock-ok';
       return '<tr><td><b>' + escapeHtml(i.product) + '</b></td>' +
-        '<td><span class="badge">' + INVENTORY_BRANCH + '</span></td>' +
-        '<td style="text-align:right;"><span class="' + lowClass + '">' + stockVal + ' ' + escapeHtml(unitStr) + '</span></td></tr>';
+        '<td><span class="badge">' + escapeHtml(rowBranch) + '</span></td>' +
+        '<td style="text-align:right;"><span class="' + lowClass + '">' + stockVal.toFixed(2).replace(/\.00$/, '') + ' ' + escapeHtml(unitStr) + '</span></td></tr>';
     }).join('') : '<tr><td colspan="3" style="text-align:center;">No stock data</td></tr>');
   }
 
   const RECIPE_BOM_STORAGE_KEY = 'HC_RECIPE_BOM_CACHE_V1';
   let SHEET_RECIPE_BOM = { bomById: {}, bomByName: {} };
+
+  function normalizeBomEntry(ing) {
+    return {
+      productName: canonicalizeProductName(ing.productName),
+      qty: Number(ing.qty || 0),
+      unit: normalizeBomUnit(ing.unit)
+    };
+  }
 
   const MENU_RECIPE_BOM = {
     'ITM-08': [
@@ -4121,7 +4149,7 @@ function renderCart() {
     ],
     'ITM-12': [
       { productName: 'Puck chess 900g 1*6', qty: 40, unit: 'g' },
-      { productName: 'Chips oman', qty: 1, unit: 'Pcs' },
+      { productName: 'Chips oman 1*92pkt', qty: 1, unit: 'Pcs' },
       { productName: 'Square Box', qty: 1, unit: 'Pcs' },
       { productName: 'Rolling Paper large 1*500p', qty: 1, unit: 'Pcs' }
     ],
@@ -4243,7 +4271,7 @@ function renderCart() {
       { productName: 'Paper Cup Medium/Karak 9oz', qty: 1, unit: 'Pcs' }
     ],
     'ITM-48184': [
-      { productName: 'Chips oman 1*92pkt', qty: 1, unit: 'Pack' }
+      { productName: 'Chips oman 1*92pkt', qty: 1, unit: 'Pcs' }
     ],
     'ITM-35': [
       { productName: 'Fries 2.5 kg 1*4', qty: 300, unit: 'g' },
@@ -4373,14 +4401,16 @@ function renderCart() {
     const nameKey = String(rawName || '').trim().toLowerCase();
 
     if (SHEET_RECIPE_BOM && SHEET_RECIPE_BOM.bomById && Array.isArray(SHEET_RECIPE_BOM.bomById[idKey])) {
-      return SHEET_RECIPE_BOM.bomById[idKey];
+      return SHEET_RECIPE_BOM.bomById[idKey].map(normalizeBomEntry);
     }
     if (SHEET_RECIPE_BOM && SHEET_RECIPE_BOM.bomByName && Array.isArray(SHEET_RECIPE_BOM.bomByName[nameKey])) {
-      return SHEET_RECIPE_BOM.bomByName[nameKey];
+      return SHEET_RECIPE_BOM.bomByName[nameKey].map(normalizeBomEntry);
     }
 
     const fallbackId = MENU_RECIPE_BOM[idKey] ? idKey : (MENU_NAME_TO_ID[nameKey] || '');
-    return (fallbackId && Array.isArray(MENU_RECIPE_BOM[fallbackId])) ? MENU_RECIPE_BOM[fallbackId] : [];
+    return (fallbackId && Array.isArray(MENU_RECIPE_BOM[fallbackId]))
+      ? MENU_RECIPE_BOM[fallbackId].map(normalizeBomEntry)
+      : [];
   }
 
   function resolveItemRecipeDeductions(item, orderContext) {
@@ -4404,19 +4434,25 @@ function renderCart() {
       if (isDefaultKarakCup && hasCustomCupOverride) {
         return;
       }
+      const normUnit = normalizeBomUnit(ing.unit);
+      const rawDeduct = Number(ing.qty || 0) * qtySold;
+      const roundedDeduct = normUnit === 'Pcs'
+        ? Number(rawDeduct.toFixed(4))
+        : Number(rawDeduct.toFixed(4));
+
       results.push({
-        productName: ing.productName,
-        deductQty: Number((Number(ing.qty || 0) * qtySold).toFixed(4)),
-        unit: ing.unit || 'g'
+        productName: canonicalizeProductName(ing.productName),
+        deductQty: roundedDeduct,
+        unit: normUnit
       });
     });
 
     if (hasCustomCupOverride) {
       cupOverrideList.forEach(function(cup) {
         results.push({
-          productName: cup.productName,
+          productName: canonicalizeProductName(cup.productName),
           deductQty: Number(Number(cup.deductQty || 0).toFixed(4)),
-          unit: cup.unit || 'Pcs'
+          unit: normalizeBomUnit(cup.unit || 'Pcs')
         });
       });
     }
@@ -4433,12 +4469,14 @@ function renderCart() {
     (typeof cart !== 'undefined' ? cart : []).forEach(function(entry) {
       const list = resolveItemRecipeDeductions(entry, { customerNote: customerNote, orderType: currentOrderType });
       list.forEach(function(ing) {
-        const key = ing.productName + '||' + (ing.unit || '');
+        const canonicalName = canonicalizeProductName(ing.productName);
+        const unit = normalizeBomUnit(ing.unit || '');
+        const key = canonicalName + '||' + unit;
         if (!map[key]) {
           map[key] = {
-            productName: ing.productName,
+            productName: canonicalName,
             deductQty: 0,
-            unit: ing.unit || ''
+            unit: unit
           };
         }
         map[key].deductQty = Number((map[key].deductQty + Number(ing.deductQty || 0)).toFixed(4));
@@ -4450,26 +4488,37 @@ function renderCart() {
     });
   }
 
-  function getRefundMethodInstruction(paymentMethod, totalAmount) {
-    const pm = String(paymentMethod || "Cash").trim().toLowerCase();
+  function getRefundMethodInstruction(paymentMethod, totalAmount, splitBreakdown) {
+    const pm = String(paymentMethod || 'Cash').trim().toLowerCase();
     const amt = Number(totalAmount || 0).toFixed(2);
 
-    if (pm.indexOf("card") !== -1 || pm.indexOf("mada") !== -1) {
-      return "💳 Card (Mada): Mada টার্মিনালে " + amt + " SAR Refund দিন (ক্যাশ ড্রয়ার থেকে ক্যাশ দেবেন না)।";
+    if (pm.indexOf('card') !== -1 || pm.indexOf('mada') !== -1) {
+      return 'Card (Mada): Mada টার্মিনালে ' + amt + ' SAR Refund দিন (ক্যাশ ড্রয়ার থেকে ক্যাশ দেবেন না)।';
     }
-    if (pm.indexOf("split") !== -1) {
-      return "🔀 Split: অর্ডারের Cash অংশ ড্রয়ার থেকে ফেরত দিন এবং Card অংশ Mada টার্মিনালে Refund দিন।";
+    if (pm.indexOf('split') !== -1) {
+      const cashPart = splitBreakdown && splitBreakdown.cash !== undefined
+        ? Number(splitBreakdown.cash).toFixed(2)
+        : null;
+      const cardPart = splitBreakdown && splitBreakdown.card !== undefined
+        ? Number(splitBreakdown.card).toFixed(2)
+        : (cashPart !== null ? Math.max(0, Number(totalAmount || 0) - Number(cashPart)).toFixed(2) : null);
+
+      if (cashPart !== null && cardPart !== null) {
+        return 'Split: ক্যাশ ড্রয়ার থেকে ' + cashPart + ' SAR Cash ফেরত দিন এবং Mada টার্মিনালে ' + cardPart + ' SAR Refund দিন।';
+      }
+      return 'Split: অর্ডারের Cash অংশ ড্রয়ার থেকে ফেরত দিন এবং Card অংশ Mada টার্মিনালে Refund দিন।';
     }
-    return "💵 Cash: ক্যাশ ড্রয়ার থেকে " + amt + " SAR Cash ফেরত দিন।";
+    return 'Cash: ক্যাশ ড্রয়ার থেকে ' + amt + ' SAR Cash ফেরত দিন।';
   }
 
   let pendingReturnOrder = {
-    orderId: "",
-    originalMethod: "",
+    orderId: '',
+    originalMethod: '',
     totalAmount: 0,
-    selectedMethod: "Cash"
+    splitCash: 0,
+    splitCard: 0,
+    selectedMethod: 'Cash'
   };
-
   function selectReturnMethod(method) {
     pendingReturnOrder.selectedMethod = method === "Card (Mada)" ? "Card (Mada)" : "Cash";
     const btnCash = document.getElementById("retBtnCash");
