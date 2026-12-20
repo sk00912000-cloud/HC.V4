@@ -3424,21 +3424,50 @@ function renderCart() {
   });
 }
 
- function renderSalesReportData(rep) {
+function isReturnedStatus(status) {
+    const s = String(status || '').trim().toLowerCase();
+    return s === 'returned' || s.includes('return') || s.includes('refund') || s.includes('void') || s.includes('cancel');
+  }
+
+  function renderSalesReportData(rep) {
     const s = (rep && rep.summary) || {};
-    setElText('kpiTotal', Number(s.totalSales || 0).toFixed(2) + ' SAR');
-    setElText('kpiCash', Number(s.cashTotal || 0).toFixed(2) + ' SAR');
-    setElText('kpiCard', Number(s.cardTotal || 0).toFixed(2) + ' SAR');
-    setElText('kpiOrders', (s.completedCount || 0) + ' / ' + (s.returnedCount || 0));
-
     const iRows = (rep && rep.itemSummary) || [];
-    setElHtml('repItemsBody', iRows.length ? iRows.map(function(it) {
-      return '<tr><td><b>' + escapeHtml(it.name) + '</b></td><td>' + escapeHtml(it.category) + '</td><td style="text-align:right; font-weight:700;">' + it.qty + '</td><td style="text-align:right; font-weight:700;">' + Number(it.revenue).toFixed(2) + ' SAR</td></tr>';
-    }).join('') : '<tr><td colspan="4" style="text-align:center; color:#64748b;">No item sales data</td></tr>');
-
     lastReportOrders = (rep && rep.orders) || [];
+
+    let calcSales = 0, calcCash = 0, calcCard = 0, calcCompleted = 0, calcReturned = 0;
+    lastReportOrders.forEach(function(o) {
+      const amt = Number(o.total || 0);
+      if (isReturnedStatus(o.status)) { calcReturned++; return; }
+      calcCompleted++;
+      calcSales += amt;
+      const pm = String(o.paymentMethod || '').toLowerCase();
+      if (pm.includes('cash') && !pm.includes('card') && !pm.includes('mada')) calcCash += amt;
+      else if (pm.includes('split')) {
+        const sp = Number(o.splitCash || 0);
+        calcCash += sp;
+        calcCard += Math.max(0, amt - sp);
+      } else calcCard += amt;
+    });
+
+    setElText('kpiTotal', Number(s.totalSales ?? calcSales).toFixed(2) + ' SAR');
+    setElText('kpiCash', Number(s.cashTotal ?? calcCash).toFixed(2) + ' SAR');
+    setElText('kpiCard', Number(s.cardTotal ?? calcCard).toFixed(2) + ' SAR');
+    setElText('kpiOrders', (s.completedCount ?? calcCompleted) + ' / ' + (s.returnedCount ?? calcReturned));
+
+    let totalQty = 0, totalRev = 0;
+    const itemsHtml = iRows.length ? iRows.map(function(it) {
+      const qty = Number(it.qty || 0), rev = Number(it.revenue || 0);
+      totalQty += qty; totalRev += rev;
+      return '<tr><td><b>' + escapeHtml(it.name) + '</b></td><td>' + escapeHtml(it.category) + '</td><td style="text-align:right; font-weight:700;">' + qty + '</td><td style="text-align:right; font-weight:700;">' + rev.toFixed(2) + ' SAR</td></tr>';
+    }).join('') : '<tr><td colspan="4" style="text-align:center; color:#64748b;">No item sales data</td></tr>';
+
+    const totalRowHtml = iRows.length
+      ? '<tr style="background:#f8fafc; font-weight:800; border-top:2px solid #cbd5e1;"><td colspan="2">Total • Created by Sohel</td><td style="text-align:right;">' + totalQty + '</td><td style="text-align:right;">' + totalRev.toFixed(2) + ' SAR</td></tr>'
+      : '';
+    setElHtml('repItemsBody', itemsHtml + totalRowHtml);
+
     setElHtml('repOrdersBody', lastReportOrders.length ? lastReportOrders.map(function(o, idx) {
-      const isRet = (o.status || '').toLowerCase() === 'returned';
+      const isRet = isReturnedStatus(o.status);
       const statusBadge = isRet ? '<span class="badge badge-ret">Returned</span>' : '<span class="badge">' + escapeHtml(o.branch) + '</span>';
       const safeOrderIdJs = String(o.orderId || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       const safePaymentJs = String(o.paymentMethod || 'Card (Mada)').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -3448,11 +3477,14 @@ function renderCart() {
         : '<button type="button" class="pill-btn btn-danger" onclick="handleAdminOrderReturn(\'' +
             escapeHtml(safeOrderIdJs) + '\', \'' + escapeHtml(safePaymentJs) + '\', ' + safeTotalNum +
           ')">Return</button>';
+      const totalStyle = isRet
+        ? 'text-align:right; font-weight:700; color:#dc2626; text-decoration:line-through;'
+        : 'text-align:right; font-weight:800;';
 
-      return '<tr><td><b>' + escapeHtml(o.orderId) + '</b><br><span style="font-size:10px; color:#64748b;">' + escapeHtml(o.date) + '</span></td>' +
+      return '<tr' + (isRet ? ' style="opacity:0.75;"' : '') + '><td><b>' + escapeHtml(o.orderId) + '</b><br><span style="font-size:10px; color:#64748b;">' + escapeHtml(o.date) + '</span></td>' +
         '<td>' + statusBadge + '<br><span style="font-size:11px;">👤 ' + escapeHtml(o.cashier || '-') + '</span></td>' +
         '<td style="font-size:11px;">' + escapeHtml(o.itemsSummary) + '</td><td style="font-size:11px;">' + escapeHtml(o.paymentMethod) + '</td>' +
-        '<td style="text-align:right; font-weight:800;">' + Number(o.total).toFixed(2) + ' SAR</td>' +
+        '<td style="' + totalStyle + '">' + safeTotalNum.toFixed(2) + ' SAR</td>' +
         '<td style="white-space:nowrap;"><button type="button" class="pill-btn btn-outline" onclick="reprintOrderByIndex(' + idx + ')">🖨️</button> ' + retBtn + '</td></tr>';
     }).join('') : '<tr><td colspan="6" style="text-align:center; color:#64748b;">No orders found</td></tr>');
   }
@@ -3471,8 +3503,12 @@ function renderCart() {
       const rep = await callGasApi('getPosSalesReport', { date: dVal, branch: bVal });
       writeCache(cacheKey, rep);
       renderSalesReportData(rep);
-    } catch (e) {}
+    } catch (e) {
+      if (typeof setBgBadge === 'function') setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Report load failed'));
+      if (!cached) setElHtml('repOrdersBody', '<tr><td colspan="6" style="text-align:center; color:#dc2626;">Failed to load report</td></tr>');
+    }
   }
+
   function exportSalesReportCsv() {
     if (!Array.isArray(lastReportOrders) || !lastReportOrders.length) {
       setBgBadge('error', '⚠️ No orders to export');
@@ -3544,7 +3580,6 @@ function renderCart() {
       setBgBadge('error', '❌ ' + err.message);
     }
   }
-
   function getProductMeta(prodName) {
     const target = String(prodName || '').trim().toLowerCase();
     const found = allProducts.find(function(p) {
