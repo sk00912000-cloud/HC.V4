@@ -519,6 +519,7 @@
       margin-top: 4px;
     }
 
+<style>
     .action-pay-row { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; }
     .btn-pay-only {
       width: 100%;
@@ -688,86 +689,84 @@
     @media print {
       @page { size: 80mm auto; margin: 2mm; }
       body * { visibility: hidden; }
+      #receiptModal, #receiptModal .modal-card {
+        overflow: visible !important;
+        box-shadow: none !important;
+        border: none !important;
+        background: #ffffff !important;
+      }
       #receiptPrintArea, #receiptPrintArea * { visibility: visible; }
       #receiptPrintArea {
         position: fixed; left: 0; top: 0; width: 76mm; max-width: 76mm; margin: 0; padding: 0;
       }
       .modal-actions, .bg-sync-badge { display: none !important; }
     }
+
     .cup-side-toolbar {
-    position: fixed;
-    top: 50%;
-    right: -240px;
-    transform: translateY(-50%);
-    width: 210px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-right: none;
-    border-radius: 12px 0 0 12px;
-    box-shadow: none;
-    padding: 12px;
-    z-index: 950;
-    transition: right 0.22s ease;
-  }
-  .cup-side-toolbar.active {
-    right: 0;
-  }
-  .cup-side-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 12px;
-    font-weight: 800;
-    color: #0f172a;
-    margin-bottom: 8px;
-  }
-  .cup-side-close {
-    border: 1px solid #e2e8f0;
-    background: #ffffff;
-    color: #334155;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-  .cup-side-btn {
-    width: 100%;
-    text-align: left;
-    padding: 8px 10px;
-    margin-bottom: 6px;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
-    background: #ffffff;
-    color: #0f172a;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .cup-side-btn:last-child {
-    margin-bottom: 0;
-  }
-  .cup-side-btn.selected-paper {
-    background: #15803d;
-    border-color: #15803d;
-    color: #ffffff;
-  }
-  .cup-side-btn.selected-glass {
-    background: #15803d;
-    border-color: #15803d;
-    color: #ffffff;
-  }
-  .cup-side-btn.selected-bokor {
-    background: #15803d;
-    border-color: #15803d;
-    color: #ffffff;
-  }
-  </style>
-</head>
-<body>
+      position: fixed;
+      top: 50%;
+      right: -240px;
+      transform: translateY(-50%);
+      width: 210px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-right: none;
+      border-radius: 12px 0 0 12px;
+      box-shadow: none;
+      padding: 12px;
+      z-index: 950;
+      transition: right 0.22s ease;
+    }
+    .cup-side-toolbar.active {
+      right: 0;
+    }
+    .cup-side-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+    .cup-side-close {
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #334155;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .cup-side-btn {
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cup-side-btn:last-child {
+      margin-bottom: 0;
+    }
+    .cup-side-btn.selected-paper,
+    .cup-side-btn.selected-glass,
+    .cup-side-btn.selected-bokor {
+      background: #15803d;
+      border-color: #15803d;
+      color: #ffffff;
+    }
+</style>
+
 <div class="app-shell">
   <div class="topbar">
     <div class="brand-box">
@@ -777,8 +776,8 @@
              src="./hazzat%20logo%203d.jpeg"
              alt="Hazzat Chapati Logo"
              style="width:100%; height:100%; object-fit:cover; display:block;"
-             onload="this.style.display='block'; document.getElementById('hcFallbackMonogram').style.display='none';"
-             onerror="this.style.display='none'; document.getElementById('hcFallbackMonogram').style.display='flex';">
+             onload="this.style.display='block'; var m=document.getElementById('hcFallbackMonogram'); if(m) m.style.display='none';"
+             onerror="this.style.display='none'; var m=document.getElementById('hcFallbackMonogram'); if(m) m.style.display='flex';">
         <span id="hcFallbackMonogram"
               style="width:100%; height:100%; display:none; align-items:center; justify-content:center; font-weight:800; font-size:15px; color:#15803d; letter-spacing:0.5px;">HC</span>
       </div>
@@ -818,7 +817,7 @@
     </div>
   </div>
 
-<!-- VIEW 1: POS BILLING -->
+  <!-- VIEW 1: POS BILLING -->
   <div class="view-section active" id="viewPos">
     <div class="pos-container">
       <div class="pos-left-rail">
@@ -906,6 +905,7 @@
       </div>
     </div>
   </div>
+
   <!-- VIEW 2: REPORTS -->
   <div class="view-section" id="viewReports">
     <div class="scroll-view">
@@ -1176,7 +1176,6 @@
     </div>
   </div>
 </div>
-
 <!-- MODAL: ADMIN ORDER RETURN -->
 <div class="modal-backdrop" id="orderReturnModal">
   <div class="modal-card">
@@ -1245,14 +1244,14 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
     return "";
   }
 
-function applyBranchToPosSelect(targetBranch) {
+  function applyBranchToPosSelect(targetBranch) {
     const branchSel = document.getElementById("posBranch");
     if (!branchSel || !targetBranch) return;
 
     const cleanBranch = String(targetBranch).trim().toUpperCase();
-    const prevBranch = String(posLockedBranch || branchSel.value || "").trim().toUpperCase();
+    const prevBranch = String((typeof posLockedBranch !== "undefined" ? posLockedBranch : "") || branchSel.value || "").trim().toUpperCase();
     const branchChanged = Boolean(prevBranch && prevBranch !== cleanBranch);
-    posLockedBranch = cleanBranch;
+    if (typeof posLockedBranch !== "undefined") posLockedBranch = cleanBranch;
 
     let found = false;
     for (let i = 0; i < branchSel.options.length; i++) {
@@ -1273,13 +1272,14 @@ function applyBranchToPosSelect(targetBranch) {
     branchSel.disabled = true;
 
     if (branchChanged) {
-      clearCartForBranchSwitch(cleanBranch);
+      if (typeof clearCartForBranchSwitch === "function") clearCartForBranchSwitch(cleanBranch);
       if (typeof refreshActiveShift === "function") refreshActiveShift();
     }
     if (typeof renderCart === "function") {
       renderCart();
     }
   }
+
   function syncDefaultCashierForBranch(branchName) {
     const targetName = getDefaultCashierNameForBranch(branchName).toLowerCase();
     const sel = document.getElementById("loginCashierSelect");
@@ -1377,14 +1377,33 @@ function applyBranchToPosSelect(targetBranch) {
       return fallback;
     }
   }
+
+  function getUrlBranchParam() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const raw = (params.get('branch') || '').trim().toUpperCase();
+      if (raw === 'BLVD.2' || raw === 'BLVD-02' || raw === 'BLVD2') return 'BLVD.2';
+      if (raw === 'BLVD.1' || raw === 'BLVD-01' || raw === 'BLVD1') return 'BLVD.1';
+      return '';
+    } catch (e) {
+      return '';
+    }
+  }
+
   let allProducts = [];
   let allBranches = [INVENTORY_BRANCH];
   let dashboardStock = [];
   let posConfig = { allowedBranches: POS_BRANCHES.slice(), categories: [], items: [] };
-  let menuImagesMap = loadMenuImagesMap();
-  let customArabicMap = loadCustomArabicMap();
+  let menuImagesMap = (typeof loadMenuImagesMap === 'function') ? loadMenuImagesMap() : safeLoadJson_(CACHE_KEYS.MENU_IMAGES, {});
+  let customArabicMap = (typeof loadCustomArabicMap === 'function') ? loadCustomArabicMap() : safeLoadJson_(MENU_ARABIC_KEY, {});
   let cashierList = [];
-  let currentCashier = JSON.parse(sessionStorage.getItem('hazzat_pos_cashier') || 'null');
+  let currentCashier = safeLoadJson_(sessionStorage.getItem('hazzat_pos_cashier') ? 'hazzat_pos_cashier' : '', null);
+  try {
+    const rawSessionCashier = sessionStorage.getItem('hazzat_pos_cashier');
+    currentCashier = rawSessionCashier ? JSON.parse(rawSessionCashier) : null;
+  } catch (e) {
+    currentCashier = null;
+  }
   let activeShift = { isOpen: false };
   let activePosCategory = 'ALL';
   let cart = [];
@@ -1396,13 +1415,13 @@ function applyBranchToPosSelect(targetBranch) {
 
   let lockedBranch = INVENTORY_BRANCH;
   let urlBranchParam = getUrlBranchParam();
-  let posLockedBranch = "";
+  let posLockedBranch = '';
 
   function setElValue(id, val) {
     const el = document.getElementById(id);
     if (el) el.value = val;
   }
-  
+
   function setElText(id, text) {
     const el = document.getElementById(id);
     if (el) el.innerText = text;
@@ -1465,7 +1484,7 @@ function applyBranchToPosSelect(targetBranch) {
       if (isValidImageSrc(dataUrl)) {
         try { localStorage.setItem(HC_TOPBAR_LOGO_KEY, dataUrl); } catch (e) {}
         applySavedTopbarLogo();
-        setBgBadge('saved', 'Logo Updated ✓');
+        if (typeof setBgBadge === 'function') setBgBadge('saved', 'Logo Updated ✓');
       }
     };
     reader.readAsDataURL(file);
@@ -1508,95 +1527,25 @@ function applyBranchToPosSelect(targetBranch) {
     if (!bar) {
       bar = document.createElement('div');
       bar.id = 'pendingQueueBar';
-      bar.style.cssText = 'position:fixed; left:14px; bottom:14px; z-index:960; background:#7f1d1d; color:#fff; border:1px solid #fca5a5; padding:8px 12px; border-radius:10px; font-size:11px; font-weight:700; display:flex; align-items:center; gap:8px; box-shadow:0 8px 20px rgba(0,0,0,0.25);';
+      bar.style.cssText = 'position:fixed; bottom:12px; left:12px; z-index:9999; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:10px; padding:8px 12px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:10px; box-shadow:0 4px 12px rgba(0,0,0,0.12);';
       document.body.appendChild(bar);
     }
-    bar.innerHTML = '<span>⏳ Pending Sync: ' + q.length + '</span>' +
-      '<button type="button" class="pill-btn btn-outline" style="padding:4px 8px; font-size:10px;" onclick="flushPendingQueue()">↻ Retry Now</button>';
+    bar.innerHTML = '<span>⏳ Pending sync: ' + q.length + '</span>' +
+      '<button type="button" class="pill-btn btn-outline" style="padding:4px 8px; font-size:11px;" onclick="flushPendingQueue()">Retry</button>';
   }
-
-  async function pendingOrderExistsOnServer(payload) {
-    const orderId = String((payload && payload.orderId) || '').trim();
-    if (!orderId) return false;
+</script>
+function saveMenuImagesMap() {
     try {
-      const rep = await callGasApi('getPosSalesReport', {
-        date: (payload && payload.date) || '',
-        branch: (payload && payload.branch) || 'ALL'
-      });
-      const orders = (rep && rep.orders) || [];
-      return orders.some(function(o) {
-        return String(o.orderId || '').trim() === orderId;
-      });
-    } catch (e) {
-      return false;
-    }
-  }
-
-  async function flushPendingQueue() {
-    const q = loadPendingQueue();
-    if (!q.length) { renderPendingQueueBanner(); return; }
-    setBgBadge('saving', '⏳ Retrying ' + q.length + ' queued item(s)...');
-    const remaining = [];
-    for (let i = 0; i < q.length; i++) {
-      const job = q[i];
-      try {
-        if (job.action === 'createPosOrder' && await pendingOrderExistsOnServer(job.payload)) {
-          continue;
-        }
-        await callGasApi(job.action, job.payload);
-      } catch (e) {
-        remaining.push(job);
+      if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.MENU_IMAGES && typeof menuImagesMap !== 'undefined') {
+        localStorage.setItem(CACHE_KEYS.MENU_IMAGES, JSON.stringify(menuImagesMap));
       }
-    }
-    savePendingQueue(remaining);
-    renderPendingQueueBanner();
-    if (!remaining.length) {
-      setBgBadge('saved', 'Queue Synced ✓');
-      try {
-        localStorage.removeItem(CACHE_KEYS.DASH_STOCK);
-        localStorage.removeItem(CACHE_KEYS.RECENT_ENTRY);
-      } catch (e) {}
-      clearSalesReportCaches();
-      if (typeof loadData === 'function') loadData(true);
-    } else {
-      setBgBadge('error', '⚠️ ' + remaining.length + ' item(s) still pending');
-    }
-  }
-
-  async function callGasApi(action, payload) {
-    if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL === "YOUR_WEB_APP_URL_HERE") {
-      throw new Error("GAS_WEB_APP_URL not configured!");
-    }
-    const resp = await fetch(GAS_WEB_APP_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: action, payload: payload || {} })
-    });
-    const json = await resp.json();
-    if (!json.ok) {
-      throw new Error(json.error || "Server error");
-    }
-    return json.data;
-  }
-
-  function loadMenuImagesMap() {
-    try {
-      const raw = localStorage.getItem(CACHE_KEYS.MENU_IMAGES);
-      return raw ? JSON.parse(raw) : {};
-    } catch (e) {
-      return {};
-    }
-  }
-
-  function saveMenuImagesMap() {
-    try {
-      localStorage.setItem(CACHE_KEYS.MENU_IMAGES, JSON.stringify(menuImagesMap));
     } catch (e) {}
   }
 
   function loadCustomArabicMap() {
     try {
-      const raw = localStorage.getItem(MENU_ARABIC_KEY);
+      const key = (typeof MENU_ARABIC_KEY !== 'undefined') ? MENU_ARABIC_KEY : 'hc_custom_arabic_map';
+      const raw = localStorage.getItem(key);
       return raw ? JSON.parse(raw) : {};
     } catch (e) {
       return {};
@@ -1605,11 +1554,15 @@ function applyBranchToPosSelect(targetBranch) {
 
   function saveCustomArabicMap() {
     try {
-      localStorage.setItem(MENU_ARABIC_KEY, JSON.stringify(customArabicMap));
+      const key = (typeof MENU_ARABIC_KEY !== 'undefined') ? MENU_ARABIC_KEY : 'hc_custom_arabic_map';
+      if (typeof customArabicMap !== 'undefined') {
+        localStorage.setItem(key, JSON.stringify(customArabicMap));
+      }
     } catch (e) {}
   }
 
   function storeItemArabicName(itemId, itemName, arName) {
+    if (typeof customArabicMap === 'undefined' || !customArabicMap) return;
     const cleanAr = String(arName || '').trim();
     if (itemId) {
       const kId = 'id:' + String(itemId).toLowerCase();
@@ -1627,15 +1580,17 @@ function applyBranchToPosSelect(targetBranch) {
   function getItemArabicName(itemId, itemName, explicitAr) {
     const direct = String(explicitAr || '').trim();
     if (direct) return direct;
-    if (itemId) {
-      const byId = customArabicMap['id:' + String(itemId).toLowerCase()];
-      if (byId) return byId;
+    if (typeof customArabicMap !== 'undefined' && customArabicMap) {
+      if (itemId) {
+        const byId = customArabicMap['id:' + String(itemId).toLowerCase()];
+        if (byId) return byId;
+      }
+      if (itemName) {
+        const byName = customArabicMap['name:' + String(itemName).trim().toLowerCase()];
+        if (byName) return byName;
+      }
     }
-    if (itemName) {
-      const byName = customArabicMap['name:' + String(itemName).trim().toLowerCase()];
-      if (byName) return byName;
-    }
-    return getArabicName(itemName);
+    return (typeof getArabicName === 'function') ? getArabicName(itemName) : '';
   }
 
   function autoFillArabicSuggestion() {
@@ -1643,23 +1598,32 @@ function applyBranchToPosSelect(targetBranch) {
     const arEl = document.getElementById('admItemNameAr');
     if (!nameEl || !arEl) return;
     if (String(arEl.value || '').trim()) return;
-    const guess = getArabicName(nameEl.value);
+    const guess = (typeof getArabicName === 'function') ? getArabicName(nameEl.value) : '';
     if (guess) {
       arEl.value = guess;
     }
   }
 
+  function safeIsValidImageSrc(src) {
+    return (typeof isValidImageSrc === 'function')
+      ? isValidImageSrc(src)
+      : /^(https?:\/\/|data:image\/|blob:|\.?\/)/i.test(String(src || '').trim());
+  }
+
   function getItemImageUrl(itemId, itemName, explicitImage) {
     const direct = String(explicitImage || '').trim();
-    if (direct && isValidImageSrc(direct)) return direct;
-    const byId = itemId ? menuImagesMap['id:' + String(itemId).toLowerCase()] : '';
-    if (byId && isValidImageSrc(byId)) return byId;
-    const byName = itemName ? menuImagesMap['name:' + String(itemName).trim().toLowerCase()] : '';
-    if (byName && isValidImageSrc(byName)) return byName;
+    if (direct && safeIsValidImageSrc(direct)) return direct;
+    if (typeof menuImagesMap !== 'undefined' && menuImagesMap) {
+      const byId = itemId ? menuImagesMap['id:' + String(itemId).toLowerCase()] : '';
+      if (byId && safeIsValidImageSrc(byId)) return byId;
+      const byName = itemName ? menuImagesMap['name:' + String(itemName).trim().toLowerCase()] : '';
+      if (byName && safeIsValidImageSrc(byName)) return byName;
+    }
     return '';
   }
 
   function storeItemImageUrl(itemId, itemName, imgUrl) {
+    if (typeof menuImagesMap === 'undefined' || !menuImagesMap) return;
     const cleanUrl = String(imgUrl || '').trim();
     if (itemId) {
       const kId = 'id:' + String(itemId).toLowerCase();
@@ -1687,7 +1651,7 @@ function applyBranchToPosSelect(targetBranch) {
       }
       return;
     }
-    if (!isValidImageSrc(clean)) {
+    if (!safeIsValidImageSrc(clean)) {
       box.innerHTML = '⚠️';
       if (statusEl) {
         statusEl.style.color = '#dc2626';
@@ -1695,7 +1659,23 @@ function applyBranchToPosSelect(targetBranch) {
       }
       return;
     }
-    box.innerHTML = '<img src="' + escapeHtml(clean) + '" alt="Preview" onload="document.getElementById(\'admImgStatusText\').style.color=\'#15803d\'; document.getElementById(\'admImgStatusText\').innerText=\'Image ready ✓\';" onerror="this.parentElement.innerHTML=\'🖼️\'; document.getElementById(\'admImgStatusText\').style.color=\'#dc2626\'; document.getElementById(\'admImgStatusText\').innerText=\'Image could not load\';">';
+    box.innerHTML = '<img src="' + escapeHtml(clean) + '" alt="Preview">';
+    const imgEl = box.querySelector('img');
+    if (imgEl) {
+      imgEl.onload = function() {
+        if (statusEl) {
+          statusEl.style.color = '#15803d';
+          statusEl.innerText = 'Image ready ✓';
+        }
+      };
+      imgEl.onerror = function() {
+        box.innerHTML = '🖼️';
+        if (statusEl) {
+          statusEl.style.color = '#dc2626';
+          statusEl.innerText = 'Image could not load';
+        }
+      };
+    }
   }
 
   function clearProductImage() {
@@ -1750,32 +1730,39 @@ function applyBranchToPosSelect(targetBranch) {
 
   function getArabicName(enName) {
     const key = String(enName || '').trim().toLowerCase();
-    if (!key) return "";
+    if (!key || typeof ARABIC_ITEM_NAMES === 'undefined' || !ARABIC_ITEM_NAMES) return '';
     if (ARABIC_ITEM_NAMES[key]) return ARABIC_ITEM_NAMES[key];
     const keys = Object.keys(ARABIC_ITEM_NAMES);
     for (let i = 0; i < keys.length; i++) {
       if (key.indexOf(keys[i]) !== -1) return ARABIC_ITEM_NAMES[keys[i]];
     }
-    return "";
+    return '';
   }
 
   function getBranchAddress(branchName) {
+    const fallbackMap = {
+      'BLVD.1': 'Boulevard City, Riyadh, Saudi Arabia',
+      'BLVD.2': 'Boulevard City, Riyadh, Saudi Arabia'
+    };
+    const addrMap = (typeof BRANCH_ADDRESSES !== 'undefined' && BRANCH_ADDRESSES) ? BRANCH_ADDRESSES : fallbackMap;
     const b = String(branchName || '').trim();
-    if (BRANCH_ADDRESSES[b]) return BRANCH_ADDRESSES[b];
-    if (b.toLowerCase().indexOf('blvd.2') !== -1) return BRANCH_ADDRESSES["BLVD.2"];
-    return BRANCH_ADDRESSES["BLVD.1"];
+    if (addrMap[b]) return addrMap[b];
+    if (b.toLowerCase().indexOf('blvd.2') !== -1) return addrMap['BLVD.2'] || fallbackMap['BLVD.2'];
+    return addrMap['BLVD.1'] || fallbackMap['BLVD.1'];
   }
 
   function setBgBadge(state, text) {
     const el = document.getElementById('bgSyncBadge');
     if (!el) return;
-    clearTimeout(bgBadgeTimer);
+    if (typeof bgBadgeTimer !== 'undefined') clearTimeout(bgBadgeTimer);
     el.className = 'bg-sync-badge ' + state;
     el.innerText = text;
     if (state === 'saved') {
-      bgBadgeTimer = setTimeout(function() {
-        if (pendingBackgroundSaves === 0) el.className = 'bg-sync-badge';
+      const pending = (typeof pendingBackgroundSaves !== 'undefined') ? pendingBackgroundSaves : 0;
+      const timer = setTimeout(function() {
+        if (pending === 0) el.className = 'bg-sync-badge';
       }, 2500);
+      if (typeof bgBadgeTimer !== 'undefined') bgBadgeTimer = timer;
     }
   }
 
@@ -1794,8 +1781,9 @@ function applyBranchToPosSelect(targetBranch) {
 
   function clearSalesReportCaches() {
     try {
+      const prefix = (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.SALES_REP_PREFIX) ? CACHE_KEYS.SALES_REP_PREFIX : 'hc_sales_rep_';
       Object.keys(localStorage).forEach(function(k) {
-        if (k.indexOf(CACHE_KEYS.SALES_REP_PREFIX) === 0) localStorage.removeItem(k);
+        if (k.indexOf(prefix) === 0) localStorage.removeItem(k);
       });
     } catch (e) {}
   }
@@ -1806,13 +1794,14 @@ function applyBranchToPosSelect(targetBranch) {
       const raw = (params.get('branch') || '').trim().toUpperCase();
       if (raw === 'BLVD.2' || raw === 'BLVD-02' || raw === 'BLVD2') return 'BLVD.2';
       if (raw === 'BLVD.1' || raw === 'BLVD-01' || raw === 'BLVD1') return 'BLVD.1';
-      return "";
-    } catch (e) { return ""; }
+      return '';
+    } catch (e) { return ''; }
   }
 
   function getActivePosBranch() {
-    if (posLockedBranch === 'BLVD.2') return 'BLVD.2';
-    if (posLockedBranch === 'BLVD.1') return 'BLVD.1';
+    const locked = (typeof posLockedBranch !== 'undefined') ? posLockedBranch : '';
+    if (locked === 'BLVD.2') return 'BLVD.2';
+    if (locked === 'BLVD.1') return 'BLVD.1';
     const sel = (document.getElementById('posBranch') && document.getElementById('posBranch').value) || 'BLVD.1';
     return sel === 'BLVD.2' ? 'BLVD.2' : 'BLVD.1';
   }
@@ -1836,8 +1825,10 @@ function applyBranchToPosSelect(targetBranch) {
       dash: ['viewDash', 'navDash']
     };
     Object.keys(map).forEach(function(k) {
-      toggleElClass(map[k][0], 'active', k === v);
-      toggleElClass(map[k][1], 'active', k === v);
+      if (typeof toggleElClass === 'function') {
+        toggleElClass(map[k][0], 'active', k === v);
+        toggleElClass(map[k][1], 'active', k === v);
+      }
     });
     if (v === 'dash' && typeof loadDashboard === 'function') loadDashboard(false);
     if (v === 'reports' && typeof loadSalesReport === 'function') loadSalesReport(false);
@@ -1852,8 +1843,15 @@ function applyBranchToPosSelect(targetBranch) {
 
   function applyAppConfig(cfg) {
     if (!cfg) return;
-    allProducts = cfg.products || [];
-    allBranches = [INVENTORY_BRANCH];
+    const invBranch = (typeof INVENTORY_BRANCH !== 'undefined' && INVENTORY_BRANCH) ? INVENTORY_BRANCH : 'BLVD';
+    const posBranches = (typeof POS_BRANCHES !== 'undefined' && Array.isArray(POS_BRANCHES) && POS_BRANCHES.length)
+      ? POS_BRANCHES
+      : ['BLVD.1', 'BLVD.2'];
+    const urlBranch = (typeof urlBranchParam !== 'undefined' && urlBranchParam) ? urlBranchParam : getUrlBranchParam();
+
+    allProducts = Array.isArray(cfg.products) ? cfg.products : [];
+    allBranches = [invBranch];
+
     if (cfg.posConfig) {
       posConfig = cfg.posConfig;
       (posConfig.items || []).forEach(function(it) {
@@ -1865,10 +1863,15 @@ function applyBranchToPosSelect(targetBranch) {
         if (cloudAr) storeItemArabicName(id, name, cloudAr);
       });
     }
-    if (cfg.brandLogo && isValidImageSrc(cfg.brandLogo)) {
-      try { localStorage.setItem(HC_TOPBAR_LOGO_KEY, cfg.brandLogo); } catch (e) {}
-      applySavedTopbarLogo();
+
+    if (cfg.brandLogo && safeIsValidImageSrc(cfg.brandLogo)) {
+      try {
+        const logoKey = (typeof HC_TOPBAR_LOGO_KEY !== 'undefined') ? HC_TOPBAR_LOGO_KEY : 'hc_topbar_logo';
+        localStorage.setItem(logoKey, cfg.brandLogo);
+      } catch (e) {}
+      if (typeof applySavedTopbarLogo === 'function') applySavedTopbarLogo();
     }
+
     cashierList = Array.isArray(cfg.cashiers) ? cfg.cashiers.slice() : [];
     if (!cashierList.some(function(item) { return item && String(item.name || '').trim() !== ''; })) {
       cashierList = POS_STAFF_USERS.slice();
@@ -1876,46 +1879,46 @@ function applyBranchToPosSelect(targetBranch) {
 
     const branchEl = document.getElementById('branch');
     if (branchEl) {
-      branchEl.innerHTML = '<option value="BLVD">BLVD</option>';
-      branchEl.value = INVENTORY_BRANCH;
+      branchEl.innerHTML = '<option value="' + escapeHtml(invBranch) + '">' + escapeHtml(invBranch) + '</option>';
+      branchEl.value = invBranch;
       branchEl.disabled = true;
     }
 
     const lockBtnEl = document.getElementById('lockBtn');
     if (lockBtnEl) {
-      lockBtnEl.innerText = "🔒 BLVD Locked";
-      lockBtnEl.style.color = "#15803d";
+      lockBtnEl.innerText = '🔒 ' + invBranch + ' Locked';
+      lockBtnEl.style.color = '#15803d';
     }
 
     const dashBranchEl = document.getElementById('dashBranch');
     if (dashBranchEl) {
-      dashBranchEl.innerHTML = '<option value="BLVD">BLVD</option>';
-      dashBranchEl.value = INVENTORY_BRANCH;
+      dashBranchEl.innerHTML = '<option value="' + escapeHtml(invBranch) + '">' + escapeHtml(invBranch) + '</option>';
+      dashBranchEl.value = invBranch;
       dashBranchEl.disabled = true;
     }
 
     const posSelect = document.getElementById('posBranch');
     if (posSelect) {
-      posSelect.innerHTML = POS_BRANCHES.map(function(b) {
-        return '<option value="' + b + '">' + b + '</option>';
+      posSelect.innerHTML = posBranches.map(function(b) {
+        return '<option value="' + escapeHtml(b) + '">' + escapeHtml(b) + '</option>';
       }).join('');
 
-      if (urlBranchParam === 'BLVD.1' || urlBranchParam === 'BLVD.2') {
-        posLockedBranch = urlBranchParam;
-        posSelect.value = urlBranchParam;
+      if (urlBranch === 'BLVD.1' || urlBranch === 'BLVD.2') {
+        if (typeof posLockedBranch !== 'undefined') posLockedBranch = urlBranch;
+        posSelect.value = urlBranch;
         posSelect.disabled = true;
       } else if (!posSelect.value) {
         posSelect.value = 'BLVD.1';
       }
     }
 
-    onBranchChange();
-    updateProducts();
-    initPosUI();
+    if (typeof onBranchChange === 'function') onBranchChange();
+    if (typeof updateProducts === 'function') updateProducts();
+    if (typeof initPosUI === 'function') initPosUI();
     populateCashierDropdown();
 
     const menuAdminView = document.getElementById('viewMenuAdmin');
-    if (menuAdminView && menuAdminView.classList.contains('active')) {
+    if (menuAdminView && menuAdminView.classList.contains('active') && typeof renderAdminMenuTable === 'function') {
       renderAdminMenuTable();
     }
   }
@@ -1930,18 +1933,19 @@ function applyBranchToPosSelect(targetBranch) {
 
   async function initApp() {
     updateCashierBadge();
-    const cachedCfg = readCache(CACHE_KEYS.APP_CFG);
+    const cachedCfg = (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.APP_CFG) ? readCache(CACHE_KEYS.APP_CFG) : null;
     if (cachedCfg) applyAppConfig(cachedCfg);
 
     try {
       const cfg = await callGasApi('getAppConfig');
-      writeCache(CACHE_KEYS.APP_CFG, cfg);
+      if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.APP_CFG) writeCache(CACHE_KEYS.APP_CFG, cfg);
       applyAppConfig(cfg);
-      await refreshActiveShift();
+      if (typeof refreshActiveShift === 'function') await refreshActiveShift();
       populateCashierDropdown();
       if (!currentCashier) openCashierLoginModal();
     } catch (e) {
       setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Init error'));
+      if (cachedCfg && !currentCashier) openCashierLoginModal();
     }
     if (typeof loadData === 'function') loadData(true);
   }
@@ -1950,7 +1954,7 @@ function applyBranchToPosSelect(targetBranch) {
     setBgBadge('saving', '⏳ Syncing menu & images from cloud...');
     try {
       const cfg = await callGasApi('getAppConfig');
-      writeCache(CACHE_KEYS.APP_CFG, cfg);
+      if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.APP_CFG) writeCache(CACHE_KEYS.APP_CFG, cfg);
       applyAppConfig(cfg);
       setBgBadge('saved', 'All Devices Synced ✓');
     } catch (e) {
@@ -1981,7 +1985,7 @@ function applyBranchToPosSelect(targetBranch) {
     const hasUser = Boolean(currentCashier && currentCashier.name);
     if (badge) {
       badge.innerHTML = hasUser
-        ? '👤 ' + escapeHtml(currentCashier.name) + ' <span style="color:#86efac;">(' + escapeHtml(currentCashier.role) + ')</span>'
+        ? '👤 ' + escapeHtml(currentCashier.name) + ' <span style="color:#86efac;">(' + escapeHtml(currentCashier.role || 'Cashier') + ')</span>'
         : '👤 Not Logged In';
     }
     if (logoutBtn) logoutBtn.style.display = hasUser ? 'inline-block' : 'none';
@@ -1989,7 +1993,7 @@ function applyBranchToPosSelect(targetBranch) {
 
   function logoutCashier() {
     currentCashier = null;
-    sessionStorage.removeItem('hazzat_pos_cashier');
+    try { sessionStorage.removeItem('hazzat_pos_cashier'); } catch (e) {}
     updateCashierBadge();
     openCashierLoginModal();
   }
@@ -2016,19 +2020,18 @@ function applyBranchToPosSelect(targetBranch) {
         pin: pinEl ? pinEl.value : ''
       });
       currentCashier = { id: res.id, name: res.name, role: res.role };
-      sessionStorage.setItem('hazzat_pos_cashier', JSON.stringify(currentCashier));
+      try { sessionStorage.setItem('hazzat_pos_cashier', JSON.stringify(currentCashier)); } catch (e) {}
       updateCashierBadge();
       closeModal('cashierLoginModal');
-      refreshActiveShift();
+      if (typeof refreshActiveShift === 'function') refreshActiveShift();
     } catch (err) {
       if (st) {
         st.style.color = '#dc2626';
-        st.innerText = '❌ ' + err.message;
+        st.innerText = '❌ ' + ((err && err.message) || err);
       }
     }
   }
-
-  function openCashierManagerModal() {
+function openCashierManagerModal() {
     setElValue('mgrCashierName', '');
     setElValue('mgrCashierPin', '');
     setElValue('mgrAdminPin', '');
@@ -2055,7 +2058,7 @@ function applyBranchToPosSelect(targetBranch) {
         adminPin: adminPinEl ? adminPinEl.value : ''
       });
       cashierList = updatedList || [];
-      populateCashierDropdown();
+      if (typeof populateCashierDropdown === 'function') populateCashierDropdown();
       if (st) {
         st.style.color = '#16a34a';
         st.innerText = '✅ Cashier updated!';
@@ -2063,7 +2066,7 @@ function applyBranchToPosSelect(targetBranch) {
     } catch (err) {
       if (st) {
         st.style.color = '#dc2626';
-        st.innerText = '❌ ' + err.message;
+        st.innerText = '❌ ' + ((err && err.message) || err);
       }
     }
   }
@@ -2087,7 +2090,7 @@ function applyBranchToPosSelect(targetBranch) {
       const badge = document.getElementById('shiftBadge');
       const btn = document.getElementById('shiftActionBtn');
       if (activeShift.isOpen) {
-        if (badge) badge.innerHTML = '🟢 Shift Open (' + escapeHtml(activeShift.branch) + ') • Open Cash: ' + activeShift.openingCash + ' SAR';
+        if (badge) badge.innerHTML = '🟢 Shift Open (' + escapeHtml(activeShift.branch) + ') • Open Cash: ' + activeShift.openingCash.toFixed(2) + ' SAR';
         if (btn) {
           btn.innerText = '🔒 Shift Close';
           btn.style.background = '#052e16';
@@ -2128,7 +2131,7 @@ function applyBranchToPosSelect(targetBranch) {
           '<div>Shift ID: <b>' + escapeHtml(activeShift.shiftId || 'CURRENT') + '</b></div>' +
           '<div>Cashier: <b>' + escapeHtml(activeShift.cashier || currentCashier.name) + '</b></div>' +
           '<div>Opened At: <b>' + escapeHtml(activeShift.openedAt || '-') + '</b></div>' +
-          '<div>Opening Cash: <b>' + Number(activeShift.openingCash).toFixed(2) + ' SAR</b></div></div>' +
+          '<div>Opening Cash: <b>' + Number(activeShift.openingCash || 0).toFixed(2) + ' SAR</b></div></div>' +
           '<label class="fld-lbl">ACTUAL CLOSING CASH COUNTED (SAR)</label><input type="number" id="shiftClosingCash" class="inp" placeholder="0.00" min="0" step="any">';
       }
       if (actions) {
@@ -2166,7 +2169,7 @@ function applyBranchToPosSelect(targetBranch) {
     } catch (err) {
       if (st) {
         st.style.color = '#dc2626';
-        st.innerText = '❌ ' + err.message;
+        st.innerText = '❌ ' + ((err && err.message) || err);
       }
     }
   }
@@ -2236,7 +2239,10 @@ function applyBranchToPosSelect(targetBranch) {
         const oTime = orderTimeToDate(o);
         if (oTime && oTime.getTime() < openedThreshold) return;
       }
-      const isRet = String(o.status || '').toLowerCase() === 'returned';
+      const stLower = String(o.status || '').trim().toLowerCase();
+      const isRet = (typeof isReturnedStatus === 'function')
+        ? isReturnedStatus(o.status)
+        : (stLower === 'returned' || stLower.includes('return') || stLower.includes('refund') || stLower.includes('void') || stLower.includes('cancel'));
       if (isRet) {
         returnedOrders += 1;
         return;
@@ -2376,7 +2382,7 @@ function applyBranchToPosSelect(targetBranch) {
     const itemsHtml = itemsList.length
       ? '<div class="z-hr"></div><div style="font-weight:800; margin-bottom:4px;">Items Sold Summary</div>' +
         itemsList.map(function(it) {
-          const ar = getItemArabicName('', it.name, '');
+          const ar = (typeof getItemArabicName === 'function') ? getItemArabicName('', it.name, '') : '';
           const revVal = Number(it.revenue || 0);
           return '<div class="z-tot-row"><span>' + escapeHtml(it.name) + (ar ? ' <span style="font-family:\'Noto Naskh Arabic\',sans-serif;">(' + escapeHtml(ar) + ')</span>' : '') + '</span><b>× ' + escapeHtml(it.qty) + (revVal > 0 ? ' (' + revVal.toFixed(2) + ')' : '') + '</b></div>';
         }).join('')
@@ -2439,11 +2445,15 @@ function applyBranchToPosSelect(targetBranch) {
     const itemId = String(it.id || it.itemId || ('ITM-' + (index + 1))).trim();
     const itemName = String(it.name || it.itemName || it.menuItem || '').trim();
     const explicitAr = it.nameAr || it.arabicName || it.name_ar || it.arName || '';
-    const resolvedAr = getItemArabicName(itemId, itemName, explicitAr);
+    const resolvedAr = (typeof getItemArabicName === 'function')
+      ? getItemArabicName(itemId, itemName, explicitAr)
+      : explicitAr;
     const itemCat = String(it.category || it.cat || 'Other').trim();
     const itemPrice = Number(it.price !== undefined ? it.price : (it.priceSar || 0)) || 0;
     const rawImg = String(it.image || it.imageUrl || it.photo || it.img || '').trim();
-    const resolvedImg = getItemImageUrl(itemId, itemName, rawImg);
+    const resolvedImg = (typeof getItemImageUrl === 'function')
+      ? getItemImageUrl(itemId, itemName, rawImg)
+      : rawImg;
 
     return {
       id: itemId,
@@ -2506,8 +2516,7 @@ function applyBranchToPosSelect(targetBranch) {
     'chapati cream & honey': 'https://drive.google.com/thumbnail?id=1EoYAkIBKWjuzoemmzr2nCQtb6qCwRqx9&sz=w600',
     'orange juice': 'https://drive.google.com/thumbnail?id=1QISRcX9KSoDFtyCmfxJEHuCWhwmrxk_0&sz=w600'
   };
-
-  function normalizeMenuMatchKey(rawName) {
+function normalizeMenuMatchKey(rawName) {
     return String(rawName || '')
       .toLowerCase()
       .replace(/&/g, ' and ')
@@ -2554,8 +2563,9 @@ function applyBranchToPosSelect(targetBranch) {
         }
       }
       return normalized;
-    });
+    }).filter(Boolean);
   }
+
   function getUniqueCategories(itemsList) {
     const seen = {};
     const cats = [];
@@ -2571,8 +2581,8 @@ function applyBranchToPosSelect(targetBranch) {
       }
     });
 
-    itemsList.forEach(function(it) {
-      const cleanC = String(it.category || '').trim();
+    (itemsList || []).forEach(function(it) {
+      const cleanC = String((it && it.category) || '').trim();
       if (!cleanC) return;
       const key = cleanC.toLowerCase();
       if (!seen[key]) {
@@ -2587,11 +2597,12 @@ function applyBranchToPosSelect(targetBranch) {
   function initPosUI() {
     const normalizedItems = getNormalizedMenuItems();
     const cats = ['ALL'].concat(getUniqueCategories(normalizedItems));
+    const currentCat = String((typeof activePosCategory !== 'undefined' && activePosCategory) || 'ALL');
     const catListEl = document.getElementById('posCategoryList');
     if (catListEl) {
       catListEl.innerHTML = cats.map(function(c) {
         const label = c === 'ALL' ? '📋 All Menu' : getCategoryIcon(c) + ' ' + c;
-        const active = activePosCategory.toLowerCase() === c.toLowerCase() ? 'active' : '';
+        const active = currentCat.toLowerCase() === c.toLowerCase() ? 'active' : '';
         return '<button type="button" class="cat-tile ' + active + '" onclick="selectPosCategory(\'' + c.replace(/'/g, "\\'") + '\')">' + escapeHtml(label) + '</button>';
       }).join('');
     }
@@ -2599,7 +2610,10 @@ function applyBranchToPosSelect(targetBranch) {
     renderCart();
   }
 
-  function selectPosCategory(cat) { activePosCategory = cat; initPosUI(); }
+  function selectPosCategory(cat) {
+    activePosCategory = cat || 'ALL';
+    initPosUI();
+  }
 
   function getCategoryArabicTitle(catName) {
     const k = String(catName || '').trim().toLowerCase();
@@ -2616,11 +2630,13 @@ function applyBranchToPosSelect(targetBranch) {
 
   function getCategoryCardImage(catName, items) {
     const target = String(catName || '').trim().toLowerCase();
-    const directMapImg = getItemImageUrl('cat:' + target, catName, '');
+    const directMapImg = (typeof getItemImageUrl === 'function')
+      ? getItemImageUrl('cat:' + target, catName, '')
+      : '';
     if (directMapImg) return directMapImg;
 
     const matchedItem = (items || []).find(function(it) {
-      return String(it.category || '').trim().toLowerCase() === target && it.image;
+      return String((it && it.category) || '').trim().toLowerCase() === target && it.image;
     });
     return matchedItem ? matchedItem.image : '';
   }
@@ -2630,20 +2646,20 @@ function applyBranchToPosSelect(targetBranch) {
     renderPosMenu();
   }
 
- function renderPosMenu() {
+  function renderPosMenu() {
     const searchEl = document.getElementById('posSearch');
     const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
     const gridEl = document.getElementById('posMenuGrid');
     if (!gridEl) return;
 
     const items = getNormalizedMenuItems();
-    const catVal = String(activePosCategory || '').trim();
+    const catVal = String((typeof activePosCategory !== 'undefined' && activePosCategory) || '').trim();
     const hasSelectedCategory = catVal && catVal.toUpperCase() !== 'ALL' && catVal.toUpperCase() !== 'ALL MENU';
 
     if (!hasSelectedCategory && !q) {
       const catNames = [];
       items.forEach(function(it) {
-        const c = String(it.category || '').trim();
+        const c = String((it && it.category) || '').trim();
         if (c && catNames.indexOf(c) === -1) catNames.push(c);
       });
 
@@ -2678,11 +2694,11 @@ function applyBranchToPosSelect(targetBranch) {
 
     const list = items.filter(function(item) {
       const catMatch = !hasSelectedCategory ||
-        item.category.toLowerCase() === catVal.toLowerCase();
+        String(item.category || '').toLowerCase() === catVal.toLowerCase();
       const searchMatch = !q ||
-        item.name.toLowerCase().indexOf(q) !== -1 ||
+        String(item.name || '').toLowerCase().indexOf(q) !== -1 ||
         String(item.nameAr || '').toLowerCase().indexOf(q) !== -1 ||
-        item.category.toLowerCase().indexOf(q) !== -1;
+        String(item.category || '').toLowerCase().indexOf(q) !== -1;
       return catMatch && searchMatch;
     });
 
@@ -2719,7 +2735,7 @@ function applyBranchToPosSelect(targetBranch) {
 
     gridEl.innerHTML = backBtnHtml + cardsHtml;
   }
-  
+
   function setOrderType(type) {
     const cleanType = String(type || 'Takeaway').trim();
     orderType = cleanType;
@@ -2788,21 +2804,25 @@ function applyBranchToPosSelect(targetBranch) {
   }
 
   function calculateInclusiveVatBreakdown(totalInclusive) {
+    const vatRate = (typeof VAT_RATE !== 'undefined' && isFinite(Number(VAT_RATE))) ? Number(VAT_RATE) : 0.15;
     const total = Number(Math.max(0, Number(totalInclusive) || 0).toFixed(2));
-    const taxable = Number((total / (1 + VAT_RATE)).toFixed(2));
+    const taxable = Number((total / (1 + vatRate)).toFixed(2));
     const vat = Number((total - taxable).toFixed(2));
     return { taxableAmount: taxable, vatAmount: vat, totalIncludingTax: total };
   }
 
   function calculateTotals() {
     let subtotal = 0, count = 0;
-    cart.forEach(function(it) { subtotal += it.price * it.qty; count += it.qty; });
+    (cart || []).forEach(function(it) {
+      subtotal += (Number(it.price) || 0) * (Number(it.qty) || 0);
+      count += (Number(it.qty) || 0);
+    });
     subtotal = Number(subtotal.toFixed(2));
     const discTypeEl = document.getElementById('discountType');
     const discValEl = document.getElementById('discountVal');
     const dType = discTypeEl ? discTypeEl.value : 'FLAT';
     const dRaw = Math.max(0, Number(discValEl ? discValEl.value : 0) || 0);
-    let discount = Number(Math.min(subtotal, dType === 'PCT' ? (subtotal * dRaw / 100) : dRaw).toFixed(2));
+    const discount = Number(Math.min(subtotal, dType === 'PCT' ? (subtotal * dRaw / 100) : dRaw).toFixed(2));
     const grandTotal = Number(Math.max(0, subtotal - discount).toFixed(2));
     const vatInfo = calculateInclusiveVatBreakdown(grandTotal);
     return {
@@ -2823,23 +2843,24 @@ function applyBranchToPosSelect(targetBranch) {
     setElValue('splitCardPreview', Math.max(0, totals.grandTotal - cashVal).toFixed(2));
   }
 
- function getCartCupPreviewList() {
+  function getCartCupPreviewList() {
     const noteEl = document.getElementById('customerNotesInput');
     const customerNote = (noteEl ? noteEl.value : '').trim();
     const cupMap = {};
 
     (cart || []).forEach(function(item) {
-      const cups = resolveOrderCupDeductions(item, {
-        customerNote: customerNote,
-        orderType: orderType
-      });
+      const cups = typeof resolveOrderCupDeductions === 'function'
+        ? resolveOrderCupDeductions(item, { customerNote: customerNote, orderType: orderType })
+        : [];
       cups.forEach(function(cup) {
-        const key = cup.productName;
+        const cleanName = String((cup && cup.productName) || '').trim();
+        if (!cleanName) return;
+        const key = cleanName.toLowerCase();
         if (!cupMap[key]) {
           cupMap[key] = {
-            productName: cup.productName,
+            productName: cleanName,
             deductQty: 0,
-            unit: cup.unit || 'Pcs'
+            unit: (cup && cup.unit) || 'Pcs'
           };
         }
         cupMap[key].deductQty = Number((cupMap[key].deductQty + Number(cup.deductQty || 0)).toFixed(4));
@@ -2848,7 +2869,8 @@ function applyBranchToPosSelect(targetBranch) {
 
     return Object.keys(cupMap).map(function(k) { return cupMap[k]; });
   }
-function renderCart() {
+
+  function renderCart() {
     const listEl = document.getElementById('cartItems');
     const totals = calculateTotals();
     const hasOrder = Boolean(cart && cart.length > 0 && Number(totals.count || 0) > 0);
@@ -2871,7 +2893,7 @@ function renderCart() {
             imgHtml +
             '<div class="ci-info"><div class="ci-name">' + escapeHtml(entry.name) + '</div>' +
             arHtml +
-            '<div class="ci-sub">' + entry.price.toFixed(2) + ' × ' + entry.qty + ' = <b>' + (entry.price * entry.qty).toFixed(2) + ' SAR</b></div></div>' +
+            '<div class="ci-sub">' + Number(entry.price || 0).toFixed(2) + ' × ' + entry.qty + ' = <b>' + (Number(entry.price || 0) * entry.qty).toFixed(2) + ' SAR</b></div></div>' +
             '<div class="ci-controls"><button type="button" class="q-btn" onclick="updateCartQty(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\', -1)">-</button>' +
             '<span style="min-width:20px; text-align:center; font-weight:800; font-size:13px;">' + entry.qty + '</span>' +
             '<button type="button" class="q-btn" onclick="updateCartQty(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\', 1)">+</button>' +
@@ -2924,9 +2946,9 @@ function renderCart() {
     if (payRowEl) payRowEl.style.display = hasOrder ? '' : 'none';
     if (payOnlyBtn) payOnlyBtn.style.display = hasOrder ? '' : 'none';
     if (payPrintBtn) payPrintBtn.style.display = hasOrder ? '' : 'none';
-    syncCupSideToolbar();
+    if (typeof syncCupSideToolbar === 'function') syncCupSideToolbar();
   }
-  
+
   function quickSelectCupNote(cupLabel) {
     const noteEl = document.getElementById('customerNotesInput');
     if (!noteEl) return;
@@ -2935,6 +2957,7 @@ function renderCart() {
     noteEl.value = cleaned ? (cleaned + ' • ' + cupLabel) : cupLabel;
     renderCart();
   }
+
   let cupToolbarDismissedForCart = false;
 
   function hasKarakOrTeaInCart() {
@@ -2944,8 +2967,7 @@ function renderCart() {
       return n.indexOf('karak') !== -1 || n.indexOf('tea') !== -1;
     });
   }
-
-  function getSelectedCupModeFromNote() {
+function getSelectedCupModeFromNote() {
     const noteEl = document.getElementById('customerNotesInput');
     const txt = String((noteEl ? noteEl.value : '') || '').toLowerCase();
     if (!/\bno\s+glass\b|\bwithout\s+glass\b/.test(txt) && /\bglass\b/.test(txt)) {
@@ -2961,9 +2983,9 @@ function renderCart() {
     const bar = document.getElementById('cupSideToolbar');
     if (!bar) return;
 
-    const hasDrink = hasKarakOrTeaInCart();
+    const hasDrink = (typeof hasKarakOrTeaInCart === 'function') ? hasKarakOrTeaInCart() : false;
     if (!hasDrink) {
-      cupToolbarDismissedForCart = false;
+      if (typeof cupToolbarDismissedForCart !== 'undefined') cupToolbarDismissedForCart = false;
       bar.classList.remove('active');
       return;
     }
@@ -2983,13 +3005,13 @@ function renderCart() {
       btnBokor.className = 'cup-side-btn' + (activeMode === 'bokor' ? ' selected-bokor' : '');
     }
 
-    if (!cupToolbarDismissedForCart) {
+    if (typeof cupToolbarDismissedForCart === 'undefined' || !cupToolbarDismissedForCart) {
       bar.classList.add('active');
     }
   }
 
   function dismissCupSideToolbar() {
-    cupToolbarDismissedForCart = true;
+    if (typeof cupToolbarDismissedForCart !== 'undefined') cupToolbarDismissedForCart = true;
     const bar = document.getElementById('cupSideToolbar');
     if (bar) bar.classList.remove('active');
   }
@@ -3007,8 +3029,8 @@ function renderCart() {
       const current = (noteEl.value || '').trim();
       const cleaned = current
         .replace(/\b(no\s+)?(glass(\s+cup)?|bokor(\s+cup)?|paper(\s+cup)?)\b/gi, '')
-        .replace(/\s*•\s*$/g, '')
-        .replace(/^\s*•\s*/g, '')
+        .replace(/\s*[•|]\s*$/g, '')
+        .replace(/^\s*[•|]\s*/g, '')
         .replace(/\s{2,}/g, ' ')
         .trim();
       noteEl.value = cleaned ? (cleaned + ' • ' + chosenLabel) : chosenLabel;
@@ -3016,11 +3038,11 @@ function renderCart() {
 
     if (typeof renderCart === 'function') renderCart();
 
-    // কাপ সিলেক্ট করার পর টুলবার নিজে থেকে সরে যাবে
-    cupToolbarDismissedForCart = true;
+    if (typeof cupToolbarDismissedForCart !== 'undefined') cupToolbarDismissedForCart = true;
     const bar = document.getElementById('cupSideToolbar');
     if (bar) bar.classList.remove('active');
   }
+
   function buildIsoTimestampForReceipt(dateStr, nowObj) {
     const d = nowObj || new Date();
     const pad = function(n) { return ('0' + n).slice(-2); };
@@ -3033,11 +3055,12 @@ function renderCart() {
 
   function encodeZatcaTlvBase64(sellerName, vatNumber, timestampIso, totalWithVat, vatAmount) {
     function tlv(tag, val) {
-      const bytes = new TextEncoder().encode(String(val));
-      const out = new Uint8Array(2 + bytes.length);
+      const bytes = new TextEncoder().encode(String(val || ''));
+      const len = Math.min(bytes.length, 255);
+      const out = new Uint8Array(2 + len);
       out[0] = tag;
-      out[1] = bytes.length;
-      out.set(bytes, 2);
+      out[1] = len;
+      out.set(bytes.subarray(0, len), 2);
       return out;
     }
     const parts = [
@@ -3100,15 +3123,17 @@ function renderCart() {
   function openOrderReceipt(order) {
     const area = document.getElementById('receiptPrintArea');
     if (!area || !order) return;
-    const totalVal = Number(order.total || 0);
-    const vatCalc = calculateInclusiveVatBreakdown(totalVal);
-    const taxableVal = (order.taxableAmount !== undefined) ? Number(order.taxableAmount) : vatCalc.taxableAmount;
-    const vatVal = (order.vatAmount !== undefined) ? Number(order.vatAmount) : vatCalc.vatAmount;
-    const discVal = Number(order.discount || 0);
+    const totalVal = Number(order.total || 0) || 0;
+    const vatCalc = (typeof calculateInclusiveVatBreakdown === 'function')
+      ? calculateInclusiveVatBreakdown(totalVal)
+      : { taxableAmount: Number((totalVal / 1.15).toFixed(2)), vatAmount: Number((totalVal - totalVal / 1.15).toFixed(2)) };
+    const taxableVal = (order.taxableAmount !== undefined && isFinite(Number(order.taxableAmount))) ? Number(order.taxableAmount) : vatCalc.taxableAmount;
+    const vatVal = (order.vatAmount !== undefined && isFinite(Number(order.vatAmount))) ? Number(order.vatAmount) : vatCalc.vatAmount;
+    const discVal = Number(order.discount || 0) || 0;
     const orderTypeLabel = order.orderType || 'Takeaway';
     const noteText = (order.customerNote || '').trim();
     const carText = (order.carInfo || '').trim();
-    const branchAddr = getBranchAddress(order.branch);
+    const branchAddr = (typeof getBranchAddress === 'function') ? getBranchAddress(order.branch) : '';
     const isoTs = order.isoTimestamp || new Date().toISOString();
 
     const itemsList = (order.items && order.items.length)
@@ -3117,11 +3142,11 @@ function renderCart() {
 
     let totalProductsCount = 0;
     const itemsRowsHtml = itemsList.map(function(it) {
-      const q = Number(it.qty || 1);
+      const q = Number(it.qty || 1) || 1;
       totalProductsCount += q;
-      const lineTot = Number(it.total || 0);
+      const lineTot = Number(it.total || 0) || 0;
       const enName = String(it.name || '').trim();
-      const arName = getItemArabicName(it.id || '', enName, it.nameAr || '');
+      const arName = (typeof getItemArabicName === 'function') ? getItemArabicName(it.id || '', enName, it.nameAr || '') : (it.nameAr || '');
       return '<tr>' +
         '<td>' +
           '<span class="z-item-en">' + escapeHtml(enName) + '</span>' +
@@ -3173,10 +3198,9 @@ function renderCart() {
       vatVal.toFixed(2)
     );
     renderZatcaQrToCanvas('zatcaQrCanvas', zatcaBase64);
-    openModal('receiptModal');
+    if (typeof openModal === 'function') openModal('receiptModal');
   }
-
-  function resolveOrderCupDeductions(item, orderContext) {
+function resolveOrderCupDeductions(item, orderContext) {
     const qtySold = Number((item && item.qty) || 0);
     if (!qtySold || qtySold <= 0) return [];
 
@@ -3275,7 +3299,7 @@ function renderCart() {
 
     const nowObj = new Date();
     const pad2 = function(n) { return ('0' + n).slice(-2); };
-    const randCode = (Math.random().toString(36).slice(2, 4).toUpperCase() + '00').slice(0, 2);
+    const randCode = Math.random().toString(36).slice(2, 6).toUpperCase();
     const tempOrderId = 'ORD-' + nowObj.getFullYear().toString().slice(-2) + pad2(nowObj.getMonth() + 1) + pad2(nowObj.getDate()) + '-' + pad2(nowObj.getHours()) + pad2(nowObj.getMinutes()) + pad2(nowObj.getSeconds()) + '-' + randCode;
     const posDateEl = document.getElementById('posDate');
     const dateVal = (posDateEl && posDateEl.value) ? posDateEl.value : todayIso;
@@ -3285,10 +3309,12 @@ function renderCart() {
     const snapItems = cart.map(function(c) {
       const itemCups = resolveOrderCupDeductions(c, { customerNote: customerNote, orderType: orderType });
       itemCups.forEach(function(cup) {
-        const key = cup.productName;
+        const cupName = String(cup.productName || '').trim();
+        if (!cupName) return;
+        const key = cupName.toLowerCase();
         if (!cupDeductionsMap[key]) {
           cupDeductionsMap[key] = {
-            productName: cup.productName,
+            productName: cupName,
             deductQty: 0,
             unit: cup.unit || 'Pcs'
           };
@@ -3392,31 +3418,34 @@ function renderCart() {
       }
     });
   }
-  function buildOrderIngredientDeductions(cartItems, customerNote, currentOrderType) {
-  const map = {};
-  (cartItems || []).forEach(function(entry) {
-    const list = resolveItemRecipeDeductions(entry, {
-      customerNote: customerNote || '',
-      orderType: currentOrderType || ''
-    });
-    list.forEach(function(ing) {
-      const key = ing.productName + '||' + (ing.unit || '');
-      if (!map[key]) {
-        map[key] = {
-          productName: ing.productName,
-          deductQty: 0,
-          unit: ing.unit || ''
-        };
-      }
-      map[key].deductQty = Number((map[key].deductQty + Number(ing.deductQty || 0)).toFixed(4));
-    });
-  });
-  return Object.keys(map).map(function(k) {
-    return map[k];
-  });
-}
 
-function isReturnedStatus(status) {
+  function buildOrderIngredientDeductions(cartItems, customerNote, currentOrderType) {
+    const map = {};
+    (cartItems || []).forEach(function(entry) {
+      const list = resolveItemRecipeDeductions(entry, {
+        customerNote: customerNote || '',
+        orderType: currentOrderType || ''
+      });
+      list.forEach(function(ing) {
+        const cleanName = String(ing.productName || '').trim();
+        const cleanUnit = String(ing.unit || '').trim();
+        const key = cleanName.toLowerCase() + '||' + cleanUnit.toLowerCase();
+        if (!map[key]) {
+          map[key] = {
+            productName: cleanName,
+            deductQty: 0,
+            unit: cleanUnit
+          };
+        }
+        map[key].deductQty = Number((map[key].deductQty + Number(ing.deductQty || 0)).toFixed(4));
+      });
+    });
+    return Object.keys(map).map(function(k) {
+      return map[k];
+    });
+  }
+
+  function isReturnedStatus(status) {
     const s = String(status || '').trim().toLowerCase();
     return s === 'returned' || s.includes('return') || s.includes('refund') || s.includes('void') || s.includes('cancel');
   }
@@ -3533,7 +3562,9 @@ function isReturnedStatus(status) {
     if (!o) return;
     const totVal = Number(o.total || 0);
     const discVal = Number(o.discount || 0);
-    const vatCalc = calculateInclusiveVatBreakdown(totVal);
+    const vatCalc = typeof calculateInclusiveVatBreakdown === 'function'
+      ? calculateInclusiveVatBreakdown(totVal)
+      : { taxableAmount: Number((totVal / 1.15).toFixed(2)), vatAmount: Number((totVal - totVal / 1.15).toFixed(2)) };
     openOrderReceipt({
       orderId: o.orderId,
       branch: o.branch,
@@ -3580,15 +3611,15 @@ function isReturnedStatus(status) {
       return { deductQty: val, mainDeductQty: qty, stockUnit: stockUnit, mainUnit: mainUnit, hint: qty + ' ' + mainUnit + ' × ' + conv + ' = -' + val + ' ' + stockUnit };
     }
 
-    const packMatch = nameLower.match(/(\d+)\s*\*\s*(\d+(?:\.\d+)?)/);
-    const weightMatch = nameLower.match(/(\d+(?:\.\d+)?)\s*(g|gm|gram|grams|kg)\b/);
-    const volMatch = nameLower.match(/(\d+(?:\.\d+)?)\s*(ml|l|liter|liters)\b/);
+    const packMatch = nameLower.match(/(\d+)\s*\*\s*(\d+(?:\.\d+)?)/i);
+    const weightMatch = nameLower.match(/(\d+(?:\.\d+)?)\s*(g|gm|gram|grams|kg)\b/i);
+    const volMatch = nameLower.match(/(\d+(?:\.\d+)?)\s*(ml|l|liter|liters)\b/i);
 
     if (unitMode === 'g' || unitMode === 'kg') {
       const inputGrams = (unitMode === 'kg') ? qty * 1000 : qty;
       if (weightMatch) {
         let unitGrams = Number(weightMatch[1]);
-        if (weightMatch[2] === 'kg') unitGrams *= 1000;
+        if (weightMatch[2].toLowerCase() === 'kg') unitGrams *= 1000;
         const packCount = packMatch ? Number(packMatch[1]) : 1;
         const totalGrams = unitGrams * (packCount > 0 ? packCount : 1);
         if (totalGrams > 0) {
@@ -3604,7 +3635,8 @@ function isReturnedStatus(status) {
       const inputMl = (unitMode === 'l') ? qty * 1000 : qty;
       if (volMatch) {
         let unitMl = Number(volMatch[1]);
-        if (volMatch[2] === 'l' || volMatch[2] === 'liter' || volMatch[2] === 'liters') unitMl *= 1000;
+        const vUnit = volMatch[2].toLowerCase();
+        if (vUnit === 'l' || vUnit === 'liter' || vUnit === 'liters') unitMl *= 1000;
         const packCount = packMatch ? Number(packMatch[1]) : 1;
         const totalMl = unitMl * (packCount > 0 ? packCount : 1);
         if (totalMl > 0) {
@@ -3680,8 +3712,7 @@ function isReturnedStatus(status) {
     }
     return html;
   }
-
-  function buildRecipeUnitOptionsHtml(selectedUnit) {
+function buildRecipeUnitOptionsHtml(selectedUnit) {
     const units = [
       { val: 'g', label: 'g (Gram)' },
       { val: 'Pcs', label: 'Pcs (Pieces)' },
@@ -3702,20 +3733,21 @@ function isReturnedStatus(status) {
     const container = document.getElementById('recipeRowsContainer');
     if (!container) return;
     const row = document.createElement('div');
+    row.className = 'rec-row-card';
     row.style.cssText = 'background:#ffffff; border:1px solid #bbf7d0; border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:6px;';
 
-   row.innerHTML =
-    '<div style="display:grid; grid-template-columns: 2fr 1fr 1.1fr auto; align-items:center; gap:8px;">' +
-      '<select class="inp rec-prod" style="margin-top:0;">' + buildProductOptionsHtml(prodVal) + '</select>' +
-      '<input type="number" class="inp rec-qty" style="margin-top:0;" step="any" placeholder="Deduct Qty" value="' + (qtyVal !== undefined && qtyVal !== null && qtyVal !== '' ? escapeHtml(qtyVal) : '') + '">' +
-      '<select class="inp rec-unit" style="margin-top:0;">' + buildRecipeUnitOptionsHtml(unitVal || 'g') + '</select>' +
-      '<button type="button" class="pill-btn btn-danger" style="padding:7px 10px;" onclick="this.closest(\'.recipe-row\').remove()">✕</button>' +
-    '</div>' +
-    '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; background:#f0fdf4; padding:5px 8px; border-radius:7px;">' +
-      '<span class="rec-recv-unit">BLVD Unit: <b>-</b></span>' +
-      '<span class="rec-preview">Deduct: <b>0</b></span>' +
-    '</div>';
-    row.className = 'rec-row-card';
+    row.innerHTML =
+      '<div style="display:grid; grid-template-columns: 2fr 1fr 1.1fr auto; align-items:center; gap:8px;">' +
+        '<select class="inp rec-prod" style="margin-top:0;">' + buildProductOptionsHtml(prodVal) + '</select>' +
+        '<input type="number" class="inp rec-qty" style="margin-top:0;" step="any" placeholder="Deduct Qty" value="' + (qtyVal !== undefined && qtyVal !== null && qtyVal !== '' ? escapeHtml(qtyVal) : '') + '">' +
+        '<select class="inp rec-unit" style="margin-top:0;">' + buildRecipeUnitOptionsHtml(unitVal || 'g') + '</select>' +
+        // FIX: .recipe-row এর বদলে .rec-row-card
+        '<button type="button" class="pill-btn btn-danger" style="padding:7px 10px;" onclick="this.closest(\'.rec-row-card\').remove()">✕</button>' +
+      '</div>' +
+      '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; background:#f0fdf4; padding:5px 8px; border-radius:7px;">' +
+        '<span class="rec-recv-unit">BLVD Unit: <b>-</b></span>' +
+        '<span class="rec-preview">Deduct: <b>0</b></span>' +
+      '</div>';
 
     const prodEl = row.querySelector('.rec-prod');
     const qtyEl = row.querySelector('.rec-qty');
@@ -3790,7 +3822,7 @@ function isReturnedStatus(status) {
     const imgUrlVal = imgEl ? (imgEl.value || '').trim() : '';
 
     const recipe = [];
-    document.querySelectorAll('#recipeRowsContainer > div').forEach(function(row) {
+    document.querySelectorAll('#recipeRowsContainer .rec-row-card').forEach(function(row) {
       const pEl = row.querySelector('.rec-prod');
       const qEl = row.querySelector('.rec-qty');
       const uEl = row.querySelector('.rec-unit');
@@ -3893,7 +3925,11 @@ function isReturnedStatus(status) {
   function updateEntryTypes() {
     const typeEl = document.getElementById('type');
     if (!typeEl) return;
-    typeEl.innerHTML = '<option value="Received">Received</option><option value="Used">Used</option><option value="Waste">Waste</option><option value="Opening Stock">Opening Stock</option>';
+    typeEl.innerHTML =
+      '<option value="Received">Received</option>' +
+      '<option value="Used">Used</option>' +
+      '<option value="Waste">Waste</option>' +
+      '<option value="Opening Stock">Opening Stock</option>';
     toggleToBranch();
   }
 
@@ -3933,9 +3969,14 @@ function isReturnedStatus(status) {
   function renderRecentEntriesTable(rows) {
     const list = Array.isArray(rows) ? rows : [];
     setElHtml('tableBody', list.length ? list.slice(0, 15).map(function(r) {
-      return '<tr><td><span class="badge">' + escapeHtml(r.branch || INVENTORY_BRANCH) + '</span></td>' +
-        '<td><b>' + escapeHtml(r.product) + '</b> <span style="font-size:10px; color:#64748b;">(' + escapeHtml(r.type || '') + ')</span></td>' +
-        '<td style="font-weight:700;">' + Number(r.qty || 0) + ' ' + escapeHtml(r.unit || 'Pcs') + '</td></tr>';
+      const branch = (r && r.branch) || INVENTORY_BRANCH;
+      const product = (r && r.product) || '';
+      const type = (r && r.type) || '';
+      const qty = Number(r && r.qty) || 0;
+      const unit = (r && r.unit) || 'Pcs';
+      return '<tr><td><span class="badge">' + escapeHtml(branch) + '</span></td>' +
+        '<td><b>' + escapeHtml(product) + '</b> <span style="font-size:10px; color:#64748b;">(' + escapeHtml(type) + ')</span></td>' +
+        '<td style="font-weight:700;">' + qty + ' ' + escapeHtml(unit) + '</td></tr>';
     }).join('') : '<tr><td colspan="3" style="text-align:center; color:#64748b;">No recent entries</td></tr>');
   }
 
@@ -3952,7 +3993,11 @@ function isReturnedStatus(status) {
     } catch (e) {}
   }
 
+  let isSubmittingInventory = false;
+
   async function submitData() {
+    if (isSubmittingInventory) return;
+
     const st = document.getElementById('status');
     const btn = document.getElementById('saveBtn');
     const dateVal = (document.getElementById('date') && document.getElementById('date').value) || todayIso;
@@ -3967,6 +4012,7 @@ function isReturnedStatus(status) {
       return;
     }
 
+    isSubmittingInventory = true;
     if (btn) btn.disabled = true;
     if (st) { st.style.color = '#15803d'; st.innerText = 'Saving entry...'; }
 
@@ -3996,6 +4042,73 @@ function isReturnedStatus(status) {
       enqueuePendingAction('saveInventoryData', payload, 'Entry ' + prodVal);
       if (st) { st.style.color = '#dc2626'; st.innerText = '⚠️ Queued for retry: ' + err.message; }
     } finally {
+      isSubmittingInventory = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+  async function loadData(forceRefresh) {
+    const cached = readCache(CACHE_KEYS.RECENT_ENTRY);
+    if (cached && !forceRefresh) {
+      renderRecentEntriesTable(cached);
+      return;
+    }
+    try {
+      const rows = await callGasApi('getRecentData');
+      writeCache(CACHE_KEYS.RECENT_ENTRY, rows);
+      renderRecentEntriesTable(rows);
+    } catch (e) {}
+  }
+
+  let isSubmittingInventory = false;
+
+  async function submitData() {
+    if (isSubmittingInventory) return;
+
+    const st = document.getElementById('status');
+    const btn = document.getElementById('saveBtn');
+    const dateVal = (document.getElementById('date') && document.getElementById('date').value) || todayIso;
+    const catVal = (document.getElementById('category') && document.getElementById('category').value) || 'Food';
+    const typeVal = (document.getElementById('type') && document.getElementById('type').value) || 'Received';
+    const prodVal = (document.getElementById('product') && document.getElementById('product').value) || '';
+    const qtyVal = Number(document.getElementById('qty') && document.getElementById('qty').value) || 0;
+    const unitVal = (document.getElementById('unit') && document.getElementById('unit').value) || 'Pcs';
+
+    if (!prodVal || qtyVal <= 0) {
+      if (st) { st.style.color = '#dc2626'; st.innerText = '⚠️ Select product and valid quantity'; }
+      return;
+    }
+
+    isSubmittingInventory = true;
+    if (btn) btn.disabled = true;
+    if (st) { st.style.color = '#15803d'; st.innerText = 'Saving entry...'; }
+
+    const payload = {
+      date: dateVal,
+      branch: INVENTORY_BRANCH,
+      category: catVal,
+      type: typeVal,
+      product: prodVal,
+      qty: qtyVal,
+      unit: unitVal
+    };
+
+    try {
+      await callGasApi('saveInventoryData', payload);
+      setElValue('qty', '');
+      try {
+        localStorage.removeItem(CACHE_KEYS.RECENT_ENTRY);
+        localStorage.removeItem(CACHE_KEYS.DASH_STOCK);
+      } catch (e) {}
+      if (st) { st.style.color = '#16a34a'; st.innerText = '✅ Saved & stock updated!'; }
+      await loadData(true);
+      if (document.getElementById('viewDash')?.classList.contains('active')) {
+        await loadDashboard(true);
+      }
+    } catch (err) {
+      enqueuePendingAction('saveInventoryData', payload, 'Entry ' + prodVal);
+      if (st) { st.style.color = '#dc2626'; st.innerText = '⚠️ Queued for retry: ' + err.message; }
+    } finally {
+      isSubmittingInventory = false;
       if (btn) btn.disabled = false;
     }
   }
@@ -4018,7 +4131,7 @@ function isReturnedStatus(status) {
 
     const nowObj = new Date();
     const pad2 = function(n) { return ('0' + n).slice(-2); };
-    const randCode = (Math.random().toString(36).slice(2, 4).toUpperCase() + '00').slice(0, 2);
+    const randCode = Math.random().toString(36).slice(2, 6).toUpperCase();
     const wasteId = 'WST-' + nowObj.getFullYear().toString().slice(-2) +
       pad2(nowObj.getMonth() + 1) + pad2(nowObj.getDate()) + '-' +
       pad2(nowObj.getHours()) + pad2(nowObj.getMinutes()) + pad2(nowObj.getSeconds()) + '-' + randCode;
@@ -4075,7 +4188,7 @@ function isReturnedStatus(status) {
     }
   }
 
- const PRODUCT_NAME_ALIASES = {
+  const PRODUCT_NAME_ALIASES = {
     'chips oman': 'Chips oman 1*92pkt',
     'chips oman 1*92pkt': 'Chips oman 1*92pkt',
     'gingar fresh': 'Gingaber 1kg',
@@ -4437,36 +4550,41 @@ function isReturnedStatus(status) {
       ? resolveOrderCupDeductions(item, orderContext)
       : [];
 
+    const hasAnyCupOverride = Array.isArray(cupOverrideList) && cupOverrideList.length > 0;
     const results = [];
-    const hasCustomCupOverride = cupOverrideList.length > 0 && cupOverrideList.some(function(c) {
-      return c.productName !== 'Paper Cup Medium/Karak 9oz';
-    });
+    const seenKeys = {};
+
+    function pushDeduct(name, deductQty, unit) {
+      const canon = canonicalizeProductName(name);
+      const normUnit = normalizeBomUnit(unit || 'Pcs');
+      const key = canon.toLowerCase() + '||' + normUnit.toLowerCase();
+      const val = Number(Number(deductQty || 0).toFixed(4));
+      if (val <= 0) return;
+
+      if (seenKeys[key] !== undefined) {
+        if (canon.toLowerCase().indexOf('cup') !== -1) {
+          seenKeys[key].deductQty = Math.max(seenKeys[key].deductQty, val);
+          return;
+        }
+        seenKeys[key].deductQty = Number((seenKeys[key].deductQty + val).toFixed(4));
+      } else {
+        const obj = { productName: canon, deductQty: val, unit: normUnit };
+        seenKeys[key] = obj;
+        results.push(obj);
+      }
+    }
 
     baseBom.forEach(function(ing) {
-      const isDefaultKarakCup = ing.productName === 'Paper Cup Medium/Karak 9oz';
-      if (isDefaultKarakCup && hasCustomCupOverride) {
-        return;
-      }
-      const normUnit = normalizeBomUnit(ing.unit);
-      const rawDeduct = Number(ing.qty || 0) * qtySold;
-      const roundedDeduct = normUnit === 'Pcs'
-        ? Number(rawDeduct.toFixed(4))
-        : Number(rawDeduct.toFixed(4));
+      const canonIng = canonicalizeProductName(ing.productName).toLowerCase();
+      const isCupIngredient = canonIng.indexOf('cup') !== -1;
+      if (isCupIngredient && hasAnyCupOverride) return;
 
-      results.push({
-        productName: canonicalizeProductName(ing.productName),
-        deductQty: roundedDeduct,
-        unit: normUnit
-      });
+      pushDeduct(ing.productName, Number(ing.qty || 0) * qtySold, ing.unit);
     });
 
-    if (hasCustomCupOverride) {
+    if (hasAnyCupOverride) {
       cupOverrideList.forEach(function(cup) {
-        results.push({
-          productName: canonicalizeProductName(cup.productName),
-          deductQty: Number(Number(cup.deductQty || 0).toFixed(4)),
-          unit: normalizeBomUnit(cup.unit || 'Pcs')
-        });
+        pushDeduct(cup.productName, cup.deductQty, cup.unit || 'Pcs');
       });
     }
 
@@ -4532,6 +4650,7 @@ function isReturnedStatus(status) {
     splitCard: 0,
     selectedMethod: 'Cash'
   };
+
   function selectReturnMethod(method) {
     pendingReturnOrder.selectedMethod = method === "Card (Mada)" ? "Card (Mada)" : "Cash";
     const btnCash = document.getElementById("retBtnCash");
@@ -4559,7 +4678,7 @@ function isReturnedStatus(status) {
     }
   }
 
- function hideOrderReturnModal() {
+  function hideOrderReturnModal() {
     const modalEl = document.getElementById("orderReturnModal");
     if (modalEl) {
       modalEl.classList.remove("active");
@@ -4700,6 +4819,7 @@ function isReturnedStatus(status) {
       onErr("Backend endpoint পাওয়া যায়নি।");
     }
   }
+
   function enforceShiftOrCashierBranchLock() {
     const branchSel = document.getElementById("posBranch");
     if (!branchSel) return;
@@ -4749,7 +4869,8 @@ function isReturnedStatus(status) {
 
     branchSel.disabled = true;
   }
-  setInterval(enforceShiftOrCashierBranchLock, 500);
+
+  setInterval(enforceShiftOrCashierBranchLock, 2000);
   renderPendingQueueBanner();
   flushPendingQueue();
   applySavedTopbarLogo();
