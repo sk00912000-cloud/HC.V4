@@ -4820,6 +4820,8 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
     }
   }
 
+let lastBranchLockCheck = 0;
+
   function enforceShiftOrCashierBranchLock() {
     const branchSel = document.getElementById("posBranch");
     if (!branchSel) return;
@@ -4833,12 +4835,12 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       "";
 
     const mappedCashierBranch = typeof getDefaultBranchForCashier === "function"
-      ? getDefaultBranchForCashier(cashierName)
+      ? String(getDefaultBranchForCashier(cashierName) || "").trim().toUpperCase()
       : "";
 
     const targetBranch = (shiftBranch === "BLVD.1" || shiftBranch === "BLVD.2")
       ? shiftBranch
-      : (mappedCashierBranch || "");
+      : ((mappedCashierBranch === "BLVD.1" || mappedCashierBranch === "BLVD.2") ? mappedCashierBranch : "");
 
     if (!targetBranch) return;
 
@@ -4860,23 +4862,36 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       posLockedBranch = targetBranch;
     }
 
-    if (branchSel.value !== targetBranch) {
+    const currentVal = String(branchSel.value || "").trim().toUpperCase();
+    if (currentVal !== targetBranch) {
       branchSel.value = targetBranch;
-      clearCartForBranchSwitch(targetBranch);
-      if (typeof refreshActiveShift === "function") refreshActiveShift();
+      if (typeof clearCartForBranchSwitch === "function") clearCartForBranchSwitch(targetBranch);
       if (typeof renderCart === "function") renderCart();
+
+      const now = Date.now();
+      if (typeof refreshActiveShift === "function" && now - lastBranchLockCheck > 5000) {
+        lastBranchLockCheck = now;
+        refreshActiveShift();
+      }
     }
 
     branchSel.disabled = true;
   }
 
+  function safeCall_(fnName) {
+    const args = Array.prototype.slice.call(arguments, 1);
+    if (typeof window[fnName] === "function") {
+      try { return window[fnName].apply(null, args); } catch (e) { console.warn(fnName, e); }
+    }
+  }
+
   setInterval(enforceShiftOrCashierBranchLock, 2000);
-  renderPendingQueueBanner();
-  flushPendingQueue();
-  applySavedTopbarLogo();
-  setPaymentMethod('Card (Mada)');
-  initApp();
-  refreshRecipeBomFromSheet(false);
+  safeCall_("renderPendingQueueBanner");
+  safeCall_("flushPendingQueue");
+  safeCall_("applySavedTopbarLogo");
+  safeCall_("setPaymentMethod", "Card (Mada)");
+  safeCall_("initApp");
+  safeCall_("refreshRecipeBomFromSheet", false);
 </script>
 </body>
 </html>
