@@ -4992,19 +4992,80 @@ let lastBranchLockCheck = 0;
       try { return window[fnName].apply(null, args); } catch (e) { console.warn(fnName, e); }
     }
   }
+if (typeof window.renderCategories !== "function") {
+    window.renderCategories = function renderCategories() {
+      const bar = document.getElementById("categoryBar");
+      if (!bar) return;
+      const cfg = window.posConfig || {};
+      const cats = ["ALL", ...(Array.isArray(cfg.categories) ? cfg.categories : [])];
+      const active = window.activeCategory || "ALL";
+      bar.innerHTML = cats.map((c) => {
+        const safe = String(c).replace(/</g, "&lt;").replace(/"/g, "&quot;");
+        const cls = active === c ? "cat-btn active" : "cat-btn";
+        return `<button type="button" class="${cls}" onclick="selectCategory('${safe}')">${safe}</button>`;
+      }).join("");
+    };
+  }
 
- function initApp() {
-      applySavedTopbarLogo();
-      setPaymentMethod("Card (Mada)");
-      selectReturnMethod("Cash");
-      renderCategories();
-      renderMenu();
-      renderCart();
-      loadAppConfig(false);
+  if (typeof window.selectCategory !== "function") {
+    window.selectCategory = function selectCategory(cat) {
+      window.activeCategory = cat;
+      if (typeof renderCategories === "function") renderCategories();
+      if (typeof renderMenu === "function") renderMenu();
+    };
+  }
+
+  if (typeof window.renderMenu !== "function") {
+    window.renderMenu = function renderMenu() {
+      const grid = document.getElementById("menuGrid");
+      if (!grid) return;
+      const cfg = window.posConfig || {};
+      const items = Array.isArray(cfg.items) ? cfg.items : [];
+      const active = window.activeCategory || "ALL";
+      const q = String((document.getElementById("searchInput") || {}).value || "").trim().toLowerCase();
+      const filtered = items.filter((it) => {
+        const catOk = active === "ALL" || it.category === active;
+        const n = String(it.name || "").toLowerCase();
+        const ar = String(it.nameAr || "").toLowerCase();
+        return catOk && (!q || n.includes(q) || ar.includes(q));
+      });
+      if (!filtered.length) {
+        grid.innerHTML = `<p class="status">No active menu items found.</p>`;
+        return;
+      }
+      grid.innerHTML = filtered.map((it) => {
+        const price = Number(it.price) || 0;
+        const name = String(it.name || "").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+        return `<div class="item" onclick="addToCart('${name}', ${price})"><div class="name">${name}</div><div class="price">${price.toFixed(2)} SAR</div></div>`;
+      }).join("");
+    };
+  }
+
+  if (typeof window.renderCart !== "function") {
+    window.renderCart = function renderCart() {
+      const box = document.getElementById("cartItems");
+      const list = Array.isArray(window.cart) ? window.cart : [];
+      if (box) {
+        box.innerHTML = list.length
+          ? list.map((x) => `<div class="cart-row"><span>${String(x.name || "")}</span><span>x${Number(x.qty || 1)}</span></div>`).join("")
+          : `<div class="status">Cart is empty</div>`;
+      }
+    };
+  }
+function initApp() {
+      if (typeof applySavedTopbarLogo === "function") applySavedTopbarLogo();
+      if (typeof setPaymentMethod === "function") setPaymentMethod("Card (Mada)");
+      if (typeof selectReturnMethod === "function") selectReturnMethod("Cash");
+      if (typeof renderCategories === "function") renderCategories();
+      if (typeof renderMenu === "function") renderMenu();
+      if (typeof renderCart === "function") renderCart();
+      if (typeof loadAppConfig === "function") loadAppConfig(false);
     }
 
-    setInterval(enforceShiftOrCashierBranchLock, 2000);
     initApp();
+    if (!window.__hcBranchLockTimer && typeof enforceShiftOrCashierBranchLock === "function") {
+      window.__hcBranchLockTimer = setInterval(enforceShiftOrCashierBranchLock, 5000);
+    }
   </script>
 </body>
 </html>
