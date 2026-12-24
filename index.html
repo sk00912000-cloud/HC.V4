@@ -4042,7 +4042,7 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       if (btn) btn.disabled = false;
     }
   }
-  async function loadData(forceRefresh) {
+ async function loadData(forceRefresh) {
     const cached = readCache(CACHE_KEYS.RECENT_ENTRY);
     if (cached && !forceRefresh) {
       renderRecentEntriesTable(cached);
@@ -4052,13 +4052,15 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       const rows = await callGasApi('getRecentData');
       writeCache(CACHE_KEYS.RECENT_ENTRY, rows);
       renderRecentEntriesTable(rows);
-    } catch (e) {}
+    } catch (e) {
+      console.warn('loadData failed:', e);
+    }
   }
 
-  let isSubmittingInventory = false;
+  window.__hcIsSubmittingInventory = window.__hcIsSubmittingInventory || false;
 
   async function submitData() {
-    if (isSubmittingInventory) return;
+    if (window.__hcIsSubmittingInventory) return;
 
     const st = document.getElementById('status');
     const btn = document.getElementById('saveBtn');
@@ -4074,7 +4076,7 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       return;
     }
 
-    isSubmittingInventory = true;
+    window.__hcIsSubmittingInventory = true;
     if (btn) btn.disabled = true;
     if (st) { st.style.color = '#15803d'; st.innerText = 'Saving entry...'; }
 
@@ -4104,11 +4106,10 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       enqueuePendingAction('saveInventoryData', payload, 'Entry ' + prodVal);
       if (st) { st.style.color = '#dc2626'; st.innerText = '⚠️ Queued for retry: ' + err.message; }
     } finally {
-      isSubmittingInventory = false;
+      window.__hcIsSubmittingInventory = false;
       if (btn) btn.disabled = false;
     }
   }
-
   function submitProductWaste(wasteEntry) {
     const entry = wasteEntry || {};
     const productName = String(entry.productName || '').trim();
