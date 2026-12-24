@@ -1180,7 +1180,9 @@
 <div class="modal-backdrop" id="orderReturnModal">
   <div class="modal-card">
     <h3 class="modal-title">↩️ Order Return / Refund</h3>
-    <div id="retOrderInfo" style="font-size:13px; line-height:1.6; margin-bottom:10px; background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:8px;"></div>
+    <div id="retOrderInfo" style="font-size:13px; line-height:1.6; margin-bottom:10px; background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:8px;">
+      <input type="text" id="retOrderIdInput" class="inp" placeholder="Order ID (e.g. ORD-...)">
+    </div>
 
     <label class="fld-lbl">REFUND METHOD (কাস্টমারকে কীভাবে ফেরত দিচ্ছেন?)</label>
     <div style="display:flex; gap:10px; margin-bottom:10px;">
@@ -1201,7 +1203,7 @@
     </div>
   </div>
 </div>
-  
+
 <script>
   const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxZkt4FUMEPXmISduM8gtLvY2n8V9LBBuW6VvjwlLEIVE2DjVau9afq6Xupfx0HzAWf/exec";
   const DEFAULT_REPO_LOGO = "./hazzat%20logo%203d.jpeg";
@@ -1218,6 +1220,104 @@
     "BLVD.2": "Boulevard City, Zone 2, Riyadh, Saudi Arabia",
     "BLVD": "Boulevard City, Riyadh, Saudi Arabia"
   };
+
+  const HC_CACHE_PREFIX = "hc_v4_cache_";
+  const HC_PENDING_QUEUE_KEY = "hc_v4_pending_queue_v1";
+  let returnRefundMethod = "Cash";
+
+  function readCache(key) {
+    try {
+      const raw = localStorage.getItem(HC_CACHE_PREFIX + key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.data !== undefined ? parsed.data : parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeCache(key, data) {
+    try {
+      localStorage.setItem(HC_CACHE_PREFIX + key, JSON.stringify({ ts: Date.now(), data }));
+    } catch (_) {}
+  }
+
+  function enqueuePendingAction(action, payload, label) {
+    try {
+      const list = JSON.parse(localStorage.getItem(HC_PENDING_QUEUE_KEY) || "[]");
+      list.push({ id: "Q-" + Date.now(), action, payload, label, createdAt: new Date().toISOString() });
+      localStorage.setItem(HC_PENDING_QUEUE_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  async function callGasApi(action, payload = {}) {
+    const url = (typeof GAS_WEB_APP_URL !== "undefined" && GAS_WEB_APP_URL) || window.API_URL;
+    if (!url) throw new Error("GAS_WEB_APP_URL is missing");
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action, payload })
+    });
+
+    const text = await res.text();
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch (_) {
+      throw new Error("Invalid JSON from Apps Script: " + text.slice(0, 120));
+    }
+
+    if (json && json.ok === false) {
+      throw new Error(json.error || ("API failed: " + action));
+    }
+    return json && json.data !== undefined ? json.data : json;
+  }
+
+  function openModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add("open");
+  }
+
+  function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("open");
+  }
+
+  function selectReturnMethod(method) {
+    returnRefundMethod = method;
+    const cashBtn = document.getElementById("retBtnCash");
+    const cardBtn = document.getElementById("retBtnCard");
+    if (cashBtn) cashBtn.classList.toggle("btn-green", method === "Cash");
+    if (cardBtn) cardBtn.classList.toggle("btn-green", method === "Card (Mada)");
+  }
+
+  async function confirmAdminOrderReturn() {
+    const statusEl = document.getElementById("retStatusMsg");
+    const orderIdEl = document.getElementById("retOrderIdInput");
+    const orderId = String((orderIdEl && orderIdEl.value) || window.selectedReturnOrderId || "").trim();
+    const adminPin = String((document.getElementById("retAdminPinInput") || {}).value || "").trim();
+    const reason = String((document.getElementById("retReasonInput") || {}).value || "").trim() || "Customer Return";
+
+    if (!orderId) {
+      if (statusEl) { statusEl.style.color = "#dc2626"; statusEl.textContent = "Order ID required"; }
+      return;
+    }
+
+    try {
+      if (statusEl) { statusEl.style.color = "#0f766e"; statusEl.textContent = "Processing return..."; }
+      const res = await callGasApi("processPosOrderReturn", {
+        orderId,
+        adminPin,
+        refundMethod: returnRefundMethod,
+        reason
+      });
+      if (statusEl) { statusEl.style.color = "#16a34a"; statusEl.textContent = "Returned: " + (res.orderId || orderId); }
+      if (typeof loadData === "function") await loadData(true);
+    } catch (err) {
+      if (statusEl) { statusEl.style.color = "#dc2626"; statusEl.textContent = err.message; }
+    }
+  }
 
   const DEFAULT_CASHIER_BRANCH_MAP = {
     "abdul kader": "BLVD.2",
