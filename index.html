@@ -4885,13 +4885,18 @@ let lastBranchLockCheck = 0;
     }
   }
 
-  setInterval(enforceShiftOrCashierBranchLock, 2000);
-  safeCall_("renderPendingQueueBanner");
-  safeCall_("flushPendingQueue");
-  safeCall_("applySavedTopbarLogo");
-  safeCall_("setPaymentMethod", "Card (Mada)");
-  safeCall_("initApp");
-  safeCall_("refreshRecipeBomFromSheet", false);
-</script>
+ function initApp() {
+      applySavedTopbarLogo();
+      setPaymentMethod("Card (Mada)");
+      selectReturnMethod("Cash");
+      renderCategories();
+      renderMenu();
+      renderCart();
+      loadAppConfig(false);
+    }
+
+    setInterval(enforceShiftOrCashierBranchLock, 2000);
+    initApp();
+  </script>
 </body>
 </html>
