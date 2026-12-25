@@ -1409,7 +1409,7 @@ async function callGasApiWithRetry(action, payload = {}, retries = 2) {
     applyBranchToPosSelect(mappedBranch);
   }
 
-  function bindCashierBranchSync() {
+function bindCashierBranchSync() {
     const sel = document.getElementById("loginCashierSelect");
     if (sel && !sel.dataset.branchSyncBound) {
       sel.dataset.branchSyncBound = "1";
@@ -1424,94 +1424,164 @@ async function callGasApiWithRetry(action, payload = {}, retries = 2) {
       ? String(activeShift.branch).trim().toUpperCase()
       : "";
     if (shiftBranch === "BLVD.1" || shiftBranch === "BLVD.2") {
+      posLockedBranch = shiftBranch;
+      writeStorageJson_(localStorage, POS_BRANCH_STORAGE_KEY, shiftBranch);
       applyBranchToPosSelect(shiftBranch);
       return;
     }
 
-    const activeCashierName =
-      (typeof currentCashier !== "undefined" && currentCashier && (currentCashier.name || currentCashier.cashierName)) ||
-      (sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "") ||
-      "";
+  const activeCashierName =
+    (typeof currentCashier !== "undefined" && currentCashier && (currentCashier.name || currentCashier.cashierName)) ||
+    (typeof sel !== "undefined" && sel && sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : "") ||
+    "";
 
-    if (activeCashierName) {
-      syncDefaultBranchForCashier(activeCashierName);
-    }
+  if (activeCashierName && typeof syncDefaultBranchForCashier === "function") {
+    syncDefaultBranchForCashier(activeCashierName);
   }
+}
 
-  document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", function() {
+  if (typeof bindCashierBranchSync === "function") {
     bindCashierBranchSync();
-    setTimeout(bindCashierBranchSync, 350);
-    setTimeout(bindCashierBranchSync, 1000);
-  });
+    setTimeout(function() {
+      if (!window.__hcManualBranchOverride) bindCashierBranchSync();
+    }, 350);
+    setTimeout(function() {
+      if (!window.__hcManualBranchOverride) bindCashierBranchSync();
+    }, 1000);
+  }
+});
 
-  const ARABIC_ITEM_NAMES = {
-    "chapati plain": "جباتي سادة",
-    "chapati only": "جباتي سادة",
-    "chapati cheese": "جباتي جبن",
-    "chapati egg": "جباتي بيض",
-    "chapati egg cheese": "جباتي بيض وجبن",
-    "chapati egg & cheese": "جباتي بيض وجبن",
-    "chapati special": "جباتي خاص",
-    "chapati nutella": "جباتي نوتيلا",
-    "chapati honey": "جباتي عسل",
-    "karak tea": "شاي كرك",
-    "tea": "شاي",
-    "coffee": "قهوة",
-    "fries": "بطاطس مقلية",
-    "french fries": "بطاطس مقلية",
-    "cola": "كولا",
-    "pepsi": "بيبسي",
-    "mountain dew": "ماونتن ديو",
-    "7up": "سفن أب",
-    "water": "مياه"
-  };
+const ARABIC_ITEM_NAMES = {
+  "chapati plain": "جباتي سادة",
+  "chapati only": "جباتي سادة",
+  "chapati cheese": "جباتي جبن",
+  "chapati egg": "جباتي بيض",
+  "chapati egg cheese": "جباتي بيض وجبن",
+  "chapati egg & cheese": "جباتي بيض وجبن",
+  "chapati special": "جباتي خاص",
+  "chapati nutella": "جباتي نوتيلا",
+  "chapati honey": "جباتي عسل",
+  "karak tea": "شاي كرك",
+  "tea": "شاي",
+  "coffee": "قهوة",
+  "fries": "بطاطس مقلية",
+  "french fries": "بطاطس مقلية",
+  "cola": "كولا",
+  "pepsi": "بيبسي",
+  "mountain dew": "ماونتن ديو",
+  "7up": "سفن أب",
+  "water": "مياه"
+};
 
-  const PENDING_QUEUE_KEY = 'hazzat_pos_pending_queue_v1';
-  const MENU_ARABIC_KEY = 'hazzat_menu_arabic_names_v1';
+const PENDING_QUEUE_KEY = 'hazzat_pos_pending_queue_v1';
+const MENU_ARABIC_KEY = 'hazzat_menu_arabic_names_v1';
 
-  const CACHE_KEYS = {
-    APP_CFG: 'hazzat_cache_app_cfg_blvd_v2',
-    DASH_STOCK: 'hazzat_cache_dash_stock_blvd_v1',
-    RECENT_ENTRY: 'hazzat_cache_recent_entry_blvd_v1',
-    SALES_REP_PREFIX: 'hazzat_cache_sales_rep_blvd_v1_',
-    MENU_IMAGES: 'hazzat_menu_images_blvd_v2'
-  };
+const CACHE_KEYS = {
+  APP_CFG: 'hazzat_cache_app_cfg_blvd_v2',
+  DASH_STOCK: 'hazzat_cache_dash_stock_blvd_v1',
+  RECENT_ENTRY: 'hazzat_cache_recent_entry_blvd_v1',
+  SALES_REP_PREFIX: 'hazzat_cache_sales_rep_blvd_v1_',
+  MENU_IMAGES: 'hazzat_menu_images_blvd_v2'
+};
 
-  function safeLoadJson_(key, fallback) {
+function safeLoadJson_(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+const POS_MENU_CACHE_PREFIX = 'hazzat_pos_menu_v1_';
+const POS_BRANCH_STORAGE_KEY = 'hazzat_pos_locked_branch_v1';
+
+function getUrlBranchParam() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = (params.get('branch') || '').trim().toUpperCase();
+    if (raw === 'BLVD.2' || raw === 'BLVD-02' || raw === 'BLVD2') return 'BLVD.2';
+    if (raw === 'BLVD.1' || raw === 'BLVD-01' || raw === 'BLVD1') return 'BLVD.1';
+    return '';
+  } catch (e) {
+    return '';
+  }
+}
+  function readStorageJson_(storage, key, fallback) {
     try {
-      const raw = localStorage.getItem(key);
+      if (!storage || !key) return fallback;
+      const raw = storage.getItem(key);
       return raw ? JSON.parse(raw) : fallback;
     } catch (e) {
       return fallback;
     }
   }
 
-  function getUrlBranchParam() {
+  function writeStorageJson_(storage, key, value) {
     try {
-      const params = new URLSearchParams(window.location.search);
-      const raw = (params.get('branch') || '').trim().toUpperCase();
-      if (raw === 'BLVD.2' || raw === 'BLVD-02' || raw === 'BLVD2') return 'BLVD.2';
-      if (raw === 'BLVD.1' || raw === 'BLVD-01' || raw === 'BLVD1') return 'BLVD.1';
-      return '';
-    } catch (e) {
-      return '';
-    }
+      if (!storage || !key) return;
+      storage.setItem(key, JSON.stringify(value));
+    } catch (e) {}
+  }
+
+  function normalizeMenuCacheRecord_(record) {
+    if (!record || typeof record !== 'object') return null;
+    if (!Array.isArray(record.items) || record.items.length === 0) return null;
+    return {
+      savedAt: Number(record.savedAt) || 0,
+      branch: String(record.branch || '').trim(),
+      categories: Array.isArray(record.categories) ? record.categories : [],
+      items: record.items
+    };
+  }
+
+  function getMenuCacheKey_(branch, fallbackBranch) {
+    const b = String(
+      branch ||
+      fallbackBranch ||
+      (typeof INVENTORY_BRANCH !== 'undefined' ? INVENTORY_BRANCH : '') ||
+      'DEFAULT'
+    ).trim().toUpperCase();
+    return POS_MENU_CACHE_PREFIX + b;
+  }
+
+  function loadCachedMenuState_(branch, fallbackBranch) {
+    const key = getMenuCacheKey_(branch, fallbackBranch);
+    const localRec = normalizeMenuCacheRecord_(readStorageJson_(localStorage, key, null));
+    if (localRec) return localRec;
+
+    const sessionRec = normalizeMenuCacheRecord_(readStorageJson_(sessionStorage, key, null));
+    return sessionRec;
+  }
+  function saveCachedMenuState_(branch, payload) {
+    if (!payload || !Array.isArray(payload.items) || payload.items.length === 0) return;
+    const key = getMenuCacheKey_(branch, urlBranchParam);
+    const record = {
+      savedAt: Date.now(),
+      branch: branch || '',
+      categories: Array.isArray(payload.categories) ? payload.categories : [],
+      items: payload.items
+    };
+    writeStorageJson_(localStorage, key, record);
+    writeStorageJson_(sessionStorage, key, record);
   }
 
   let allProducts = [];
   let allBranches = [INVENTORY_BRANCH];
   let dashboardStock = [];
-  let posConfig = { allowedBranches: POS_BRANCHES.slice(), categories: [], items: [] };
-  let menuImagesMap = (typeof loadMenuImagesMap === 'function') ? loadMenuImagesMap() : safeLoadJson_(CACHE_KEYS.MENU_IMAGES, {});
-  let customArabicMap = (typeof loadCustomArabicMap === 'function') ? loadCustomArabicMap() : safeLoadJson_(MENU_ARABIC_KEY, {});
+  let menuImagesMap = (typeof loadMenuImagesMap === 'function')
+    ? loadMenuImagesMap()
+    : readStorageJson_(localStorage, CACHE_KEYS.MENU_IMAGES, {});
+  let customArabicMap = (typeof loadCustomArabicMap === 'function')
+    ? loadCustomArabicMap()
+    : readStorageJson_(localStorage, MENU_ARABIC_KEY, {});
   let cashierList = [];
-  let currentCashier = safeLoadJson_(sessionStorage.getItem('hazzat_pos_cashier') ? 'hazzat_pos_cashier' : '', null);
-  try {
-    const rawSessionCashier = sessionStorage.getItem('hazzat_pos_cashier');
-    currentCashier = rawSessionCashier ? JSON.parse(rawSessionCashier) : null;
-  } catch (e) {
-    currentCashier = null;
-  }
+
+  let currentCashier =
+    readStorageJson_(sessionStorage, 'hazzat_pos_cashier', null) ||
+    readStorageJson_(localStorage, 'hazzat_pos_cashier', null);
+
   let activeShift = { isOpen: false };
   let activePosCategory = 'ALL';
   let cart = [];
@@ -1523,7 +1593,18 @@ async function callGasApiWithRetry(action, payload = {}, retries = 2) {
 
   let lockedBranch = INVENTORY_BRANCH;
   let urlBranchParam = getUrlBranchParam();
-  let posLockedBranch = '';
+  let posLockedBranch =
+    urlBranchParam ||
+    (currentCashier && (currentCashier.branch || currentCashier.assignedBranch)) ||
+    readStorageJson_(localStorage, POS_BRANCH_STORAGE_KEY, '') ||
+    '';
+
+  const cachedMenuInit = loadCachedMenuState_(posLockedBranch, urlBranchParam);
+  let posConfig = {
+    allowedBranches: POS_BRANCHES.slice(),
+    categories: (cachedMenuInit && cachedMenuInit.categories) || [],
+    items: (cachedMenuInit && cachedMenuInit.items) || []
+  };
 
   function setElValue(id, val) {
     const el = document.getElementById(id);
@@ -1582,7 +1663,6 @@ async function callGasApiWithRetry(action, payload = {}, retries = 2) {
       if (monoEl) monoEl.style.display = 'none';
     }
   }
-
   function handleTopbarLogoUpload(inputEl) {
     const file = inputEl && inputEl.files && inputEl.files[0];
     if (!file) return;
@@ -1590,8 +1670,11 @@ async function callGasApiWithRetry(action, payload = {}, retries = 2) {
     reader.onload = function(ev) {
       const dataUrl = String(ev.target.result || '');
       if (isValidImageSrc(dataUrl)) {
-        try { localStorage.setItem(HC_TOPBAR_LOGO_KEY, dataUrl); } catch (e) {}
-        applySavedTopbarLogo();
+        try {
+          const logoKey = (typeof HC_TOPBAR_LOGO_KEY !== 'undefined') ? HC_TOPBAR_LOGO_KEY : 'hc_topbar_logo';
+          localStorage.setItem(logoKey, dataUrl);
+        } catch (e) {}
+        if (typeof applySavedTopbarLogo === 'function') applySavedTopbarLogo();
         if (typeof setBgBadge === 'function') setBgBadge('saved', 'Logo Updated ✓');
       }
     };
@@ -1614,10 +1697,29 @@ async function callGasApiWithRetry(action, payload = {}, retries = 2) {
 
   function enqueuePendingAction(action, payload, metaLabel) {
     const q = loadPendingQueue();
+    const safePayload = (payload && typeof payload === 'object') ? payload : {};
+    const cashierObj = (typeof currentCashier !== 'undefined' && currentCashier) ? currentCashier : null;
+    const cashierName = String(
+      safePayload.cashierName ||
+      (cashierObj && (cashierObj.name || cashierObj.cashierName)) ||
+      ''
+    ).trim();
+    const branchName = String(
+      safePayload.branch ||
+      (typeof posLockedBranch !== 'undefined' && posLockedBranch) ||
+      (typeof getActivePosBranch === 'function' ? getActivePosBranch() : '') ||
+      ''
+    ).trim();
+
     q.push({
       id: 'Q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       action: action,
-      payload: payload,
+      payload: Object.assign({}, safePayload, {
+        cashierName: cashierName || safePayload.cashierName || '',
+        branch: branchName || safePayload.branch || ''
+      }),
+      cashierName: cashierName,
+      branch: branchName,
       label: metaLabel || action,
       createdAt: new Date().toISOString()
     });
@@ -1638,17 +1740,33 @@ async function callGasApiWithRetry(action, payload = {}, retries = 2) {
       bar.style.cssText = 'position:fixed; bottom:12px; left:12px; z-index:9999; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:10px; padding:8px 12px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:10px; box-shadow:0 4px 12px rgba(0,0,0,0.12);';
       document.body.appendChild(bar);
     }
-    bar.innerHTML = '<span>⏳ Pending sync: ' + q.length + '</span>' +
+    const countText = escapeHtml(String(q.length));
+    bar.innerHTML = '<span>⏳ Pending sync: ' + countText + '</span>' +
       '<button type="button" class="pill-btn btn-outline" style="padding:4px 8px; font-size:11px;" onclick="flushPendingQueue()">Retry</button>';
   }
-function saveMenuImagesMap() {
+
+  function saveMenuImagesMap() {
     try {
       if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.MENU_IMAGES && typeof menuImagesMap !== 'undefined') {
         localStorage.setItem(CACHE_KEYS.MENU_IMAGES, JSON.stringify(menuImagesMap));
       }
-    } catch (e) {}
+    } catch (e) {
+      // iPad storage quota exceeded হলে base64 data-URL বাদ দিয়ে শুধু URL/path রেখে আবার চেষ্টা
+      try {
+        const slim = {};
+        const srcMap = (typeof menuImagesMap !== 'undefined' && menuImagesMap) ? menuImagesMap : {};
+        Object.keys(srcMap).forEach(function(k) {
+          const v = String(srcMap[k] || '');
+          if (v && v.indexOf('data:image/') !== 0) slim[k] = v;
+        });
+        menuImagesMap = slim;
+        if (typeof window !== 'undefined') window.menuImagesMap = slim;
+        if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.MENU_IMAGES) {
+          localStorage.setItem(CACHE_KEYS.MENU_IMAGES, JSON.stringify(slim));
+        }
+      } catch (_) {}
+    }
   }
-
   function loadCustomArabicMap() {
     try {
       const key = (typeof MENU_ARABIC_KEY !== 'undefined') ? MENU_ARABIC_KEY : 'hc_custom_arabic_map';
@@ -1956,19 +2074,40 @@ function saveMenuImagesMap() {
       : ['BLVD.1', 'BLVD.2'];
     const urlBranch = (typeof urlBranchParam !== 'undefined' && urlBranchParam) ? urlBranchParam : getUrlBranchParam();
 
-    allProducts = Array.isArray(cfg.products) ? cfg.products : [];
+    if (Array.isArray(cfg.products) && cfg.products.length > 0) {
+      allProducts = cfg.products;
+    }
     allBranches = [invBranch];
 
-    if (cfg.posConfig) {
-      posConfig = cfg.posConfig;
+    if (cfg.posConfig && typeof cfg.posConfig === 'object') {
+      const prevItems = (typeof posConfig !== 'undefined' && Array.isArray(posConfig.items)) ? posConfig.items : [];
+      const prevCats = (typeof posConfig !== 'undefined' && Array.isArray(posConfig.categories)) ? posConfig.categories : [];
+      const nextItems = Array.isArray(cfg.posConfig.items) ? cfg.posConfig.items : [];
+      const nextCats = Array.isArray(cfg.posConfig.categories) ? cfg.posConfig.categories : [];
+
+      posConfig = {
+        allowedBranches: Array.isArray(cfg.posConfig.allowedBranches) && cfg.posConfig.allowedBranches.length
+          ? cfg.posConfig.allowedBranches
+          : posBranches.slice(),
+        categories: nextCats.length > 0 ? nextCats : prevCats,
+        items: nextItems.length > 0 ? nextItems : prevItems
+      };
+
       (posConfig.items || []).forEach(function(it) {
         const id = it.id || it.itemId || '';
         const name = it.name || it.itemName || '';
         const cloudImg = String(it.image || it.imageUrl || it.photo || it.img || '').trim();
         const cloudAr = String(it.nameAr || it.arabicName || it.name_ar || it.arName || '').trim();
-        if (cloudImg) storeItemImageUrl(id, name, cloudImg);
+        if (cloudImg && cloudImg.indexOf('data:image/') !== 0) storeItemImageUrl(id, name, cloudImg);
         if (cloudAr) storeItemArabicName(id, name, cloudAr);
       });
+
+      if (typeof saveCachedMenuState_ === 'function' && posConfig.items.length > 0) {
+        const activeBranch = (typeof posLockedBranch !== 'undefined' && posLockedBranch)
+          ? posLockedBranch
+          : (urlBranch || getActivePosBranch());
+        saveCachedMenuState_(activeBranch, posConfig);
+      }
     }
 
     if (cfg.brandLogo && safeIsValidImageSrc(cfg.brandLogo)) {
@@ -1979,8 +2118,9 @@ function saveMenuImagesMap() {
       if (typeof applySavedTopbarLogo === 'function') applySavedTopbarLogo();
     }
 
-    cashierList = Array.isArray(cfg.cashiers) ? cfg.cashiers.slice() : [];
-    if (!cashierList.some(function(item) { return item && String(item.name || '').trim() !== ''; })) {
+    if (Array.isArray(cfg.cashiers) && cfg.cashiers.some(function(item) { return item && String(item.name || '').trim() !== ''; })) {
+      cashierList = cfg.cashiers.slice();
+    } else if (!cashierList.length) {
       cashierList = POS_STAFF_USERS.slice();
     }
 
@@ -2022,14 +2162,13 @@ function saveMenuImagesMap() {
     if (typeof onBranchChange === 'function') onBranchChange();
     if (typeof updateProducts === 'function') updateProducts();
     if (typeof initPosUI === 'function') initPosUI();
-    populateCashierDropdown();
+    if (typeof populateCashierDropdown === 'function') populateCashierDropdown();
 
     const menuAdminView = document.getElementById('viewMenuAdmin');
     if (menuAdminView && menuAdminView.classList.contains('active') && typeof renderAdminMenuTable === 'function') {
       renderAdminMenuTable();
     }
   }
-
   function getEffectiveCashierList() {
     const rawList = Array.isArray(cashierList) ? cashierList : [];
     const cleaned = rawList.filter(function(u) {
