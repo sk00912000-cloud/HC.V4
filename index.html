@@ -2196,18 +2196,34 @@ function getUrlBranchParam() {
     if (typeof loadData === 'function') loadData(true);
   }
 
-  async function refreshMenuAndProducts() {
-    setBgBadge('saving', '⏳ Syncing menu & images from cloud...');
-    try {
-      const cfg = await callGasApi('getAppConfig');
-      if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.APP_CFG) writeCache(CACHE_KEYS.APP_CFG, cfg);
-      applyAppConfig(cfg);
-      setBgBadge('saved', 'All Devices Synced ✓');
-    } catch (e) {
-      setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Sync error'));
+ async function refreshMenuAndProducts() {
+  setBgBadge('saving', '⏳ Syncing menu & images from cloud...');
+  try {
+    const cfg = await callGasApi('getAppConfig');
+    if (!cfg || (cfg.ok === false)) {
+      throw new Error((cfg && cfg.error) || 'Empty app config received');
     }
+    if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.APP_CFG && typeof writeCache === 'function') {
+      const hasItems = Array.isArray(cfg.items) && cfg.items.length > 0;
+      if (hasItems || !readCacheSafe_(CACHE_KEYS.APP_CFG)) {
+        writeCache(CACHE_KEYS.APP_CFG, cfg);
+      }
+    }
+    if (typeof applyAppConfig === 'function') {
+      applyAppConfig(cfg);
+    }
+    setBgBadge('saved', 'All Devices Synced ✓');
+  } catch (e) {
+    setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Sync error'));
   }
+}
 
+function readCacheSafe_(key) {
+  try {
+    if (typeof readCache === 'function') return readCache(key);
+  } catch (_) {}
+  return null;
+}
   function toggleBranchLock() {
     setBgBadge('saved', 'Inventory Branch is locked to BLVD (POS: BLVD.1 & BLVD.2)');
   }
@@ -2799,19 +2815,21 @@ function normalizeMenuMatchKey(rawName) {
   }
 
   function getNormalizedMenuItems() {
-    const rawList = (posConfig && Array.isArray(posConfig.items)) ? posConfig.items : [];
-    return rawList.map(function(item, idx) {
-      const normalized = normalizeMenuItem(item, idx);
-      if (normalized) {
-        const mappedImg = resolveItemImageUrl(normalized);
-        if (mappedImg) {
-          normalized.image = mappedImg;
-        }
+  const cfg = (typeof posConfig !== 'undefined' && posConfig) ? posConfig : null;
+  const rawList = (cfg && Array.isArray(cfg.items)) ? cfg.items : [];
+  return rawList.map(function(item, idx) {
+    const normalized = normalizeMenuItem(item, idx);
+    if (normalized) {
+      const mappedImg = (typeof resolveItemImageUrl === 'function')
+        ? resolveItemImageUrl(normalized)
+        : '';
+      if (mappedImg) {
+        normalized.image = mappedImg;
       }
-      return normalized;
-    }).filter(Boolean);
-  }
-
+    }
+    return normalized;
+  }).filter(Boolean);
+}
   function getUniqueCategories(itemsList) {
     const seen = {};
     const cats = [];
@@ -2840,22 +2858,56 @@ function normalizeMenuMatchKey(rawName) {
     return cats;
   }
 
-  function initPosUI() {
-    const normalizedItems = getNormalizedMenuItems();
-    const cats = ['ALL'].concat(getUniqueCategories(normalizedItems));
-    const currentCat = String((typeof activePosCategory !== 'undefined' && activePosCategory) || 'ALL');
-    const catListEl = document.getElementById('posCategoryList');
-    if (catListEl) {
-      catListEl.innerHTML = cats.map(function(c) {
-        const label = c === 'ALL' ? '📋 All Menu' : getCategoryIcon(c) + ' ' + c;
-        const active = currentCat.toLowerCase() === c.toLowerCase() ? 'active' : '';
-        return '<button type="button" class="cat-tile ' + active + '" onclick="selectPosCategory(\'' + c.replace(/'/g, "\\'") + '\')">' + escapeHtml(label) + '</button>';
-      }).join('');
-    }
-    renderPosMenu();
-    renderCart();
+  function escapeJsSingleQuote_(val) {
+    return String(val == null ? '' : val)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\r/g, '\\r')
+      .replace(/\n/g, '\\n');
   }
 
+  function initPosUI() {
+  const hasItemsNow = (typeof posConfig !== 'undefined' && posConfig && Array.isArray(posConfig.items) && posConfig.items.length > 0);
+  if (!hasItemsNow && typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.APP_CFG && typeof readCache === 'function') {
+    let cachedCfg = null;
+    try {
+      cachedCfg = readCache(CACHE_KEYS.APP_CFG);
+    } catch (_) {
+      cachedCfg = null;
+    }
+
+    if (cachedCfg && cachedCfg.ok !== false && Array.isArray(cachedCfg.items) && cachedCfg.items.length > 0) {
+      if (typeof applyAppConfig === 'function') {
+        applyAppConfig(cachedCfg);
+      } else if (typeof posConfig !== 'undefined' && posConfig) {
+        posConfig.items = cachedCfg.items;
+        if (Array.isArray(cachedCfg.categories)) {
+          posConfig.categories = cachedCfg.categories;
+        }
+      }
+    }
+  }
+
+  const normalizedItems = (typeof getNormalizedMenuItems === 'function')
+    ? getNormalizedMenuItems()
+    : [];
+  const cats = ['ALL'].concat(
+    (typeof getUniqueCategories === 'function') ? getUniqueCategories(normalizedItems) : []
+  );
+  const currentCat = String((typeof activePosCategory !== 'undefined' && activePosCategory) || 'ALL');
+  const catListEl = document.getElementById('posCategoryList');
+  if (catListEl) {
+    catListEl.innerHTML = cats.map(function(c) {
+      const icon = (typeof getCategoryIcon === 'function') ? getCategoryIcon(c) : '🍽️';
+      const label = c === 'ALL' ? '📋 All Menu' : icon + ' ' + c;
+      const active = currentCat.toLowerCase() === String(c).toLowerCase() ? 'active' : '';
+      const safeArg = escapeHtml(escapeJsSingleQuote_(c));
+      return '<button type="button" class="cat-tile ' + active + '" onclick="selectPosCategory(\'' + safeArg + '\')">' + escapeHtml(label) + '</button>';
+    }).join('');
+  }
+  renderPosMenu();
+  renderCart();
+}
   function selectPosCategory(cat) {
     activePosCategory = cat || 'ALL';
     initPosUI();
@@ -2898,7 +2950,9 @@ function normalizeMenuMatchKey(rawName) {
     const gridEl = document.getElementById('posMenuGrid');
     if (!gridEl) return;
 
-    const items = getNormalizedMenuItems();
+    const items = (typeof getNormalizedMenuItems === 'function')
+      ? getNormalizedMenuItems()
+      : [];
     const catVal = String((typeof activePosCategory !== 'undefined' && activePosCategory) || '').trim();
     const hasSelectedCategory = catVal && catVal.toUpperCase() !== 'ALL' && catVal.toUpperCase() !== 'ALL MENU';
 
@@ -2927,7 +2981,8 @@ function normalizeMenuMatchKey(rawName) {
           ? '<div class="tc-name-ar" dir="rtl">' + escapeHtml(arTitle) + '</div>'
           : '';
 
-        return '<button type="button" class="touch-card' + (isActiveCat ? ' active' : '') + '" onclick="selectPosCategoryCard(\'' + escapeHtml(cat.replace(/'/g, "\\'")) + '\')">' +
+        const safeCatArg = escapeHtml(escapeJsSingleQuote_(cat));
+        return '<button type="button" class="touch-card' + (isActiveCat ? ' active' : '') + '" onclick="selectPosCategoryCard(\'' + safeCatArg + '\')">' +
           '<div>' +
             '<div class="tc-thumb-wrap">' + thumbHtml + '</div>' +
             '<div class="tc-name">' + escapeHtml(cat) + '</div>' +
@@ -2970,7 +3025,8 @@ function normalizeMenuMatchKey(rawName) {
         ? '<div class="tc-name-ar" dir="rtl">' + escapeHtml(item.nameAr) + '</div>'
         : '';
 
-      return '<button type="button" class="touch-card' + (isSelected ? ' selected' : '') + '" onclick="addToCart(\'' + escapeHtml(String(item.id).replace(/'/g, "\\'")) + '\')">' +
+      const safeIdArg = escapeHtml(escapeJsSingleQuote_(item.id));
+      return '<button type="button" class="touch-card' + (isSelected ? ' selected' : '') + '" onclick="addToCart(\'' + safeIdArg + '\')">' +
         '<div>' +
           '<div class="tc-thumb-wrap">' + thumbHtml + '</div>' +
           '<div class="tc-name">' + escapeHtml(item.name) + '</div>' +
@@ -2992,9 +3048,11 @@ function normalizeMenuMatchKey(rawName) {
   }
 
   function addToCart(itemId) {
-    const items = getNormalizedMenuItems();
+    const items = (typeof getNormalizedMenuItems === 'function')
+      ? getNormalizedMenuItems()
+      : [];
     const menuItem = items.find(function(i) { return String(i.id) === String(itemId); });
-    if (!menuItem) return;
+    if (!menuItem || typeof cart === 'undefined' || !Array.isArray(cart)) return;
     const found = cart.find(function(c) { return String(c.id) === String(itemId); });
     if (found) {
       found.qty += 1;
@@ -3016,6 +3074,7 @@ function normalizeMenuMatchKey(rawName) {
   }
 
   function updateCartQty(itemId, delta) {
+    if (typeof cart === 'undefined' || !Array.isArray(cart)) return;
     const idx = cart.findIndex(function(c) { return String(c.id) === String(itemId); });
     if (idx === -1) return;
     cart[idx].qty += delta;
@@ -3024,6 +3083,7 @@ function normalizeMenuMatchKey(rawName) {
   }
 
   function removeCartItem(itemId) {
+    if (typeof cart === 'undefined' || !Array.isArray(cart)) return;
     cart = cart.filter(function(c) { return String(c.id) !== String(itemId); });
     renderCart();
   }
@@ -3135,15 +3195,16 @@ function normalizeMenuMatchKey(rawName) {
           const arHtml = entry.nameAr
             ? '<div class="ci-name-ar" dir="rtl">' + escapeHtml(entry.nameAr) + '</div>'
             : '';
+          const safeIdArg = escapeHtml(escapeJsSingleQuote_(entry.id));
           return '<div class="cart-item">' +
             imgHtml +
             '<div class="ci-info"><div class="ci-name">' + escapeHtml(entry.name) + '</div>' +
             arHtml +
             '<div class="ci-sub">' + Number(entry.price || 0).toFixed(2) + ' × ' + entry.qty + ' = <b>' + (Number(entry.price || 0) * entry.qty).toFixed(2) + ' SAR</b></div></div>' +
-            '<div class="ci-controls"><button type="button" class="q-btn" onclick="updateCartQty(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\', -1)">-</button>' +
+            '<div class="ci-controls"><button type="button" class="q-btn" onclick="updateCartQty(\'' + safeIdArg + '\', -1)">-</button>' +
             '<span style="min-width:20px; text-align:center; font-weight:800; font-size:13px;">' + entry.qty + '</span>' +
-            '<button type="button" class="q-btn" onclick="updateCartQty(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\', 1)">+</button>' +
-            '<button type="button" class="rm-btn" onclick="removeCartItem(\'' + escapeHtml(String(entry.id).replace(/'/g, "\\'")) + '\')">✕</button></div></div>';
+            '<button type="button" class="q-btn" onclick="updateCartQty(\'' + safeIdArg + '\', 1)">+</button>' +
+            '<button type="button" class="rm-btn" onclick="removeCartItem(\'' + safeIdArg + '\')">✕</button></div></div>';
         }).join('');
 
         listEl.innerHTML = itemsHtml;
@@ -3213,7 +3274,8 @@ function normalizeMenuMatchKey(rawName) {
       return n.indexOf('karak') !== -1 || n.indexOf('tea') !== -1;
     });
   }
-function getSelectedCupModeFromNote() {
+
+  function getSelectedCupModeFromNote() {
     const noteEl = document.getElementById('customerNotesInput');
     const txt = String((noteEl ? noteEl.value : '') || '').toLowerCase();
     if (!/\bno\s+glass\b|\bwithout\s+glass\b/.test(txt) && /\bglass\b/.test(txt)) {
@@ -3298,7 +3360,6 @@ function getSelectedCupModeFromNote() {
     const abs = Math.abs(offMin);
     return ymd + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + sign + pad(Math.floor(abs / 60)) + ':' + pad(abs % 60);
   }
-
   function encodeZatcaTlvBase64(sellerName, vatNumber, timestampIso, totalWithVat, vatAmount) {
     function tlv(tag, val) {
       const bytes = new TextEncoder().encode(String(val || ''));
@@ -5195,16 +5256,51 @@ function initApp() {
       if (typeof applySavedTopbarLogo === "function") applySavedTopbarLogo();
       if (typeof setPaymentMethod === "function") setPaymentMethod("Card (Mada)");
       if (typeof selectReturnMethod === "function") selectReturnMethod("Cash");
-      if (typeof renderCategories === "function") renderCategories();
-      if (typeof renderMenu === "function") renderMenu();
-      if (typeof renderCart === "function") renderCart();
-      if (typeof loadAppConfig === "function") loadAppConfig(false);
+
+      if (typeof CACHE_KEYS !== "undefined" && CACHE_KEYS.APP_CFG && typeof readCache === "function") {
+        let cachedCfg = null;
+        try {
+          cachedCfg = readCache(CACHE_KEYS.APP_CFG);
+        } catch (_) {
+          cachedCfg = null;
+        }
+        if (cachedCfg && cachedCfg.ok !== false && Array.isArray(cachedCfg.items) && cachedCfg.items.length > 0) {
+          if (typeof applyAppConfig === "function") {
+            applyAppConfig(cachedCfg);
+          } else if (typeof posConfig !== "undefined" && posConfig) {
+            posConfig.items = cachedCfg.items;
+            if (Array.isArray(cachedCfg.categories)) posConfig.categories = cachedCfg.categories;
+          }
+        }
+      }
+
+      if (typeof enforceShiftOrCashierBranchLock === "function") {
+        enforceShiftOrCashierBranchLock();
+      }
+
+      if (typeof initPosUI === "function") {
+        initPosUI();
+      } else {
+        if (typeof renderCategories === "function") renderCategories();
+        if (typeof renderMenu === "function") renderMenu();
+        if (typeof renderCart === "function") renderCart();
+      }
+
+      if (typeof loadAppConfig === "function") {
+        const res = loadAppConfig(false);
+        if (res && typeof res.then === "function") {
+          res.then(function() {
+            if (typeof enforceShiftOrCashierBranchLock === "function") enforceShiftOrCashierBranchLock();
+            if (typeof initPosUI === "function") initPosUI();
+          }).catch(function() {});
+        }
+      }
     }
 
     initApp();
     if (!window.__hcBranchLockTimer && typeof enforceShiftOrCashierBranchLock === "function") {
       window.__hcBranchLockTimer = setInterval(enforceShiftOrCashierBranchLock, 5000);
     }
-  </script>
+</script>
 </body>
 </html>
