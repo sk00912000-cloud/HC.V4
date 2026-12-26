@@ -5049,6 +5049,39 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
     selectReturnMethod(defaultChoice);
   }
 
+  const HC_SESSION_KEY = "hazzat_cashier_session_v1";
+
+  function saveCashierSession(sessionObj) {
+    try {
+      if (!sessionObj) return;
+      localStorage.setItem(HC_SESSION_KEY, JSON.stringify(sessionObj));
+    } catch (_) {}
+  }
+
+  function clearCashierSession() {
+    try {
+      localStorage.removeItem(HC_SESSION_KEY);
+    } catch (_) {}
+  }
+
+  function restoreCashierSessionSafe() {
+    try {
+      const raw = localStorage.getItem(HC_SESSION_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      if (!saved || !saved.name) return null;
+
+      if (typeof setCurrentCashier === "function") {
+        setCurrentCashier(saved);
+      } else if (typeof window.currentCashier !== "undefined") {
+        window.currentCashier = saved;
+      }
+      return saved;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function confirmAdminOrderReturn() {
     const pinEl = document.getElementById("retAdminPinInput");
     const reasonEl = document.getElementById("retReasonInput");
@@ -5094,7 +5127,8 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
         pendingReturnOrder.orderId = "";
       }
       window.activeReturnOrderId = "";
-      hideOrderReturnModal();
+      if (typeof hideOrderReturnModal === "function") hideOrderReturnModal();
+      restoreCashierSessionSafe();
       alert((res && res.message) || ("Order #" + orderId + " (" + refundMethod + ") Return সম্পন্ন হয়েছে।"));
       if (typeof clearSalesReportCaches === "function") clearSalesReportCaches();
       if (typeof loadSalesReport === "function") loadSalesReport(true);
@@ -5139,9 +5173,11 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
     }
   }
 
-let lastBranchLockCheck = 0;
+  let lastBranchLockCheck = 0;
 
   function enforceShiftOrCashierBranchLock() {
+    restoreCashierSessionSafe();
+
     const branchSel = document.getElementById("posBranch");
     if (!branchSel) return;
 
@@ -5203,7 +5239,8 @@ let lastBranchLockCheck = 0;
       try { return window[fnName].apply(null, args); } catch (e) { console.warn(fnName, e); }
     }
   }
-if (typeof window.renderCategories !== "function") {
+
+  if (typeof window.renderCategories !== "function") {
     window.renderCategories = function renderCategories() {
       const bar = document.getElementById("categoryBar");
       if (!bar) return;
@@ -5258,69 +5295,80 @@ if (typeof window.renderCategories !== "function") {
       const list = Array.isArray(window.cart) ? window.cart : [];
       if (box) {
         box.innerHTML = list.length
-          ? list.map((x) => `<div class="cart-row"><span>${String(x.name || "")}</span><span>x${Number(x.qty || 1)}</span></div>`).join("")
+          ? list.map((x) => {
+              const safeName = String(x.name || "").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+              return `<div class="cart-row"><span>${safeName}</span><span>x${Number(x.qty || 1)}</span></div>`;
+            }).join("")
           : `<div class="status">Cart is empty</div>`;
       }
     };
   }
-function initApp() {
-      if (typeof applySavedTopbarLogo === "function") applySavedTopbarLogo();
-      if (typeof setPaymentMethod === "function") setPaymentMethod("Card (Mada)");
-      if (typeof selectReturnMethod === "function") selectReturnMethod("Cash");
 
-      if (typeof CACHE_KEYS !== "undefined" && CACHE_KEYS.APP_CFG && typeof readCache === "function") {
-        let cachedCfg = null;
-        try {
-          cachedCfg = readCache(CACHE_KEYS.APP_CFG);
-        } catch (_) {
-          cachedCfg = null;
+  function initApp() {
+    if (typeof applySavedTopbarLogo === "function") applySavedTopbarLogo();
+    if (typeof setPaymentMethod === "function") setPaymentMethod("Card (Mada)");
+    if (typeof selectReturnMethod === "function") selectReturnMethod("Cash");
+
+    const restoredSession = restoreCashierSessionSafe();
+
+    if (typeof CACHE_KEYS !== "undefined" && CACHE_KEYS.APP_CFG && typeof readCache === "function") {
+      let cachedCfg = null;
+      try {
+        cachedCfg = readCache(CACHE_KEYS.APP_CFG);
+      } catch (_) {
+        cachedCfg = null;
+      }
+
+      const hasDirectItems = cachedCfg && Array.isArray(cachedCfg.items) && cachedCfg.items.length > 0;
+      const hasPosCfgItems = cachedCfg && cachedCfg.posConfig && Array.isArray(cachedCfg.posConfig.items) && cachedCfg.posConfig.items.length > 0;
+
+      if (cachedCfg && cachedCfg.ok !== false && (hasDirectItems || hasPosCfgItems)) {
+        if (typeof applyAppConfig === "function") {
+          applyAppConfig(cachedCfg);
+        } else if (typeof posConfig !== "undefined" && posConfig) {
+          const srcItems = hasPosCfgItems ? cachedCfg.posConfig.items : cachedCfg.items;
+          const srcCats = (cachedCfg.posConfig && Array.isArray(cachedCfg.posConfig.categories))
+            ? cachedCfg.posConfig.categories
+            : (Array.isArray(cachedCfg.categories) ? cachedCfg.categories : posConfig.categories);
+          posConfig.items = srcItems;
+          if (Array.isArray(srcCats)) posConfig.categories = srcCats;
         }
+      }
+    }
 
-        const hasDirectItems = cachedCfg && Array.isArray(cachedCfg.items) && cachedCfg.items.length > 0;
-        const hasPosCfgItems = cachedCfg && cachedCfg.posConfig && Array.isArray(cachedCfg.posConfig.items) && cachedCfg.posConfig.items.length > 0;
+    if (typeof enforceShiftOrCashierBranchLock === "function") {
+      enforceShiftOrCashierBranchLock();
+    }
 
-        if (cachedCfg && cachedCfg.ok !== false && (hasDirectItems || hasPosCfgItems)) {
-          if (typeof applyAppConfig === "function") {
-            applyAppConfig(cachedCfg);
-          } else if (typeof posConfig !== "undefined" && posConfig) {
-            const srcItems = hasPosCfgItems ? cachedCfg.posConfig.items : cachedCfg.items;
-            const srcCats = (cachedCfg.posConfig && Array.isArray(cachedCfg.posConfig.categories))
-              ? cachedCfg.posConfig.categories
-              : (Array.isArray(cachedCfg.categories) ? cachedCfg.categories : posConfig.categories);
-            posConfig.items = srcItems;
-            if (Array.isArray(srcCats)) posConfig.categories = srcCats;
+    if (typeof initPosUI === "function") {
+      initPosUI();
+    } else {
+      if (typeof renderCategories === "function") renderCategories();
+      if (typeof renderMenu === "function") renderMenu();
+      if (typeof renderCart === "function") renderCart();
+    }
+
+    if (typeof loadAppConfig === "function") {
+      const res = loadAppConfig(false);
+      if (res && typeof res.then === "function") {
+        res.then(function() {
+          if (restoredSession && typeof setCurrentCashier === "function") {
+            setCurrentCashier(restoredSession);
           }
-        }
-      }
-
-      if (typeof enforceShiftOrCashierBranchLock === "function") {
-        enforceShiftOrCashierBranchLock();
-      }
-
-      if (typeof initPosUI === "function") {
-        initPosUI();
-      } else {
-        if (typeof renderCategories === "function") renderCategories();
-        if (typeof renderMenu === "function") renderMenu();
-        if (typeof renderCart === "function") renderCart();
-      }
-
-      if (typeof loadAppConfig === "function") {
-        const res = loadAppConfig(false);
-        if (res && typeof res.then === "function") {
-          res.then(function() {
-            if (typeof enforceShiftOrCashierBranchLock === "function") enforceShiftOrCashierBranchLock();
-            if (typeof initPosUI === "function") initPosUI();
-          }).catch(function() {});
-        }
+          if (typeof enforceShiftOrCashierBranchLock === "function") enforceShiftOrCashierBranchLock();
+          if (typeof initPosUI === "function") initPosUI();
+        }).catch(function() {});
       }
     }
+  }
 
-    initApp();
-    if (!window.__hcBranchLockTimer && typeof enforceShiftOrCashierBranchLock === "function") {
-      window.__hcBranchLockTimer = setInterval(enforceShiftOrCashierBranchLock, 5000);
-    }
-
+  initApp();
+  if (!window.__hcBranchLockTimer && typeof enforceShiftOrCashierBranchLock === "function") {
+    window.__hcBranchLockTimer = setInterval(function() {
+      restoreCashierSessionSafe();
+      enforceShiftOrCashierBranchLock();
+    }, 5000);
+  }
 </script>
 </body>
 </html>
