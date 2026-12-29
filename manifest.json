@@ -1,0 +1,13 @@
+{
+  "name": "Hazzat Chapati POS",
+  "short_name": "Hazzat POS",
+  "description": "Hazzat Chapati BLVD POS & Inventory System",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    { "src": "./hazzat%20logo%203d.jpeg", "sizes": "any", "type": "image/jpeg" }
+  ]
+}
