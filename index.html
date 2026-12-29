@@ -5008,8 +5008,7 @@
     }
   })();
 
-  const FIREBASE_DB_URL = "https://hazzat-chapati-v4-default-rtdb.firebaseio.com";
-
+  
   const todayIsoBoot = getLocalDateIso();
   setElValue('date', todayIsoBoot);
   setElValue('posDate', todayIsoBoot);
@@ -5058,6 +5057,6 @@
       navigator.serviceWorker.register('./sw.js').catch(function() {});
     });
   }
-</script>
+<script src="./hazzat-addons.js"></script>
 </body>
 </html>
