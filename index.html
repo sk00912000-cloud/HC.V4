@@ -519,7 +519,6 @@
       margin-top: 4px;
     }
 
-<style>
     .action-pay-row { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; }
     .btn-pay-only {
       width: 100%;
@@ -595,6 +594,7 @@
     .tbl-thumb { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; border: 1px solid #e2e8f0; background: #ffffff; display: block; }
     .badge { padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; background: #ffffff; border: 1px solid #e2e8f0; color: #15803d; }
     .badge-ret { background: #ffffff; border-color: #fecaca; color: #991b1b; }
+    .badge-part { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
     .stock-ok { padding: 3px 8px; border-radius: 6px; font-weight: 700; color: #15803d; }
     .stock-low { padding: 3px 8px; border-radius: 6px; font-weight: 700; color: #991b1b; }
     .kpi-box { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
@@ -765,7 +765,44 @@
       border-color: #15803d;
       color: #ffffff;
     }
-</style>
+
+    /* Partial Return Modal */
+    #retItemsBox { max-height: 235px; overflow-y: auto; margin-top: 4px; padding-right: 2px; }
+    .ret-item-row {
+      display: grid;
+      grid-template-columns: 22px 1fr 104px 84px;
+      gap: 8px;
+      align-items: center;
+      padding: 7px 8px;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      margin-bottom: 6px;
+      background: #ffffff;
+    }
+    .ret-item-row input[type="checkbox"] {
+      width: 17px; height: 17px; accent-color: #15803d; cursor: pointer;
+    }
+    .ret-item-name { font-size: 12px; font-weight: 700; color: #0f172a; line-height: 1.3; }
+    .ret-item-name .ret-item-ar {
+      display: block; font-family: 'Noto Naskh Arabic', sans-serif;
+      font-size: 11px; font-weight: 700; color: #15803d; direction: rtl; text-align: left;
+    }
+    .ret-item-qty { font-size: 11px; color: #64748b; white-space: nowrap; }
+    .ret-item-qty input {
+      width: 58px; padding: 5px 6px; border: 1px solid #e2e8f0; border-radius: 7px;
+      font-size: 12px; font-weight: 700; text-align: center; background: #ffffff; color: #0f172a;
+    }
+    .ret-item-amt { text-align: right; font-weight: 700; font-size: 12px; color: #0f172a; }
+    .ret-item-disabled { opacity: 0.55; }
+    .ret-refund-summary {
+      background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9px;
+      padding: 9px 12px; margin-top: 8px; font-size: 13px; font-weight: 800;
+      display: flex; justify-content: space-between; align-items: center; color: #0f172a;
+    }
+    .ret-refund-summary span:last-child { color: #15803d; }
+  </style>
+</head>
+<body>
 
 <div class="app-shell">
   <div class="topbar">
@@ -942,7 +979,7 @@
       </div>
 
       <div class="card-panel">
-        <h4 style="margin:0 0 8px; font-size:14px; font-weight:800;">🧾 Order History (Reprint / Admin Return)</h4>
+        <h4 style="margin:0 0 8px; font-size:14px; font-weight:800;">🧾 Order History (Reprint / Partial or Full Return)</h4>
         <table>
           <thead><tr><th>Order ID</th><th>Branch / Cashier</th><th>Items</th><th>Payment</th><th style="text-align:right;">Total</th><th>Actions</th></tr></thead>
           <tbody id="repOrdersBody"></tbody>
@@ -1176,13 +1213,21 @@
     </div>
   </div>
 </div>
-<!-- MODAL: ADMIN ORDER RETURN -->
+
+<!-- MODAL: ADMIN ORDER RETURN (PARTIAL ITEM-WISE) -->
 <div class="modal-backdrop" id="orderReturnModal">
-  <div class="modal-card">
+  <div class="modal-card wide">
     <h3 class="modal-title">↩️ Order Return / Refund</h3>
-    <div id="retOrderInfo" style="font-size:13px; line-height:1.6; margin-bottom:10px; background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:8px;">
-      <input type="text" id="retOrderIdInput" class="inp" placeholder="Order ID (e.g. ORD-...)">
+    <div id="retOrderInfo" style="font-size:12.5px; line-height:1.7; margin-bottom:10px; background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:8px;"></div>
+
+    <label class="fld-lbl">SELECT ITEMS TO RETURN (আংশিক রিটার্নের জন্য আইটেম ও পরিমাণ বাছুন)</label>
+    <div id="retItemsBox"></div>
+
+    <div class="ret-refund-summary">
+      <span>Refund Amount</span>
+      <span id="retRefundAmountText">0.00 SAR</span>
     </div>
+    <div id="retMethodHint" style="font-size:11px; color:#0f766e; font-weight:600; margin-top:6px;"></div>
 
     <label class="fld-lbl">REFUND METHOD (কাস্টমারকে কীভাবে ফেরত দিচ্ছেন?)</label>
     <div style="display:flex; gap:10px; margin-bottom:10px;">
@@ -1221,35 +1266,187 @@
     "BLVD": "Boulevard City, Riyadh, Saudi Arabia"
   };
 
-  const HC_CACHE_PREFIX = "hc_v4_cache_";
-  const HC_PENDING_QUEUE_KEY = "hc_v4_pending_queue_v1";
-  let returnRefundMethod = "Cash";
+  const ARABIC_ITEM_NAMES = {
+    "chapati plain": "جباتي سادة",
+    "chapati only": "جباتي سادة",
+    "chapati cheese": "جباتي جبن",
+    "chapati egg": "جباتي بيض",
+    "chapati egg cheese": "جباتي بيض وجبن",
+    "chapati egg & cheese": "جباتي بيض وجبن",
+    "chapati special": "جباتي خاص",
+    "chapati nutella": "جباتي نوتيلا",
+    "chapati honey": "جباتي عسل",
+    "karak tea": "شاي كرك",
+    "tea": "شاي",
+    "coffee": "قهوة",
+    "fries": "بطاطس مقلية",
+    "french fries": "بطاطس مقلية",
+    "cola": "كولا",
+    "pepsi": "بيبسي",
+    "mountain dew": "ماونتن ديو",
+    "7up": "سفن أب",
+    "water": "مياه"
+  };
 
+  const PENDING_QUEUE_KEY = 'hazzat_pos_pending_queue_v1';
+  const MENU_ARABIC_KEY = 'hazzat_menu_arabic_names_v1';
+  const CASHIER_SESSION_KEY = 'hazzat_pos_cashier';
+  const POS_MENU_CACHE_PREFIX = 'hazzat_pos_menu_v1_';
+  const POS_BRANCH_STORAGE_KEY = 'hazzat_pos_locked_branch_v1';
+  const RECIPE_BOM_STORAGE_KEY = 'HC_RECIPE_BOM_CACHE_V2';
+
+  const CACHE_KEYS = {
+    APP_CFG: 'hazzat_cache_app_cfg_blvd_v2',
+    DASH_STOCK: 'hazzat_cache_dash_stock_blvd_v1',
+    RECENT_ENTRY: 'hazzat_cache_recent_entry_blvd_v1',
+    SALES_REP_PREFIX: 'hazzat_cache_sales_rep_blvd_v1_',
+    MENU_IMAGES: 'hazzat_menu_images_blvd_v2'
+  };
+
+  const POS_STAFF_USERS = [
+    { name: 'Admin', role: 'Admin' },
+    { name: 'Cashier 1', role: 'Cashier' },
+    { name: 'Cashier 2', role: 'Cashier' }
+  ];
+
+  const DEFAULT_CASHIER_BRANCH_MAP = {
+    "abdul kader": "BLVD.2",
+    "abdul": "BLVD.2",
+    "tamim": "BLVD.1"
+  };
+
+  /* ------------------------- STATE ------------------------- */
+  let allProducts = [];
+  let allBranches = [INVENTORY_BRANCH];
+  let dashboardStock = [];
+  let cashierList = [];
+  let menuImagesMap = {};
+  let customArabicMap = {};
+  let currentCashier = null;
+  let activeShift = { isOpen: false };
+  let activePosCategory = 'ALL';
+  let cart = [];
+  let orderType = 'Takeaway';
+  let paymentMethod = 'Card (Mada)';
+  let lastReportOrders = [];
+  let pendingBackgroundSaves = 0;
+  let bgBadgeTimer = null;
+  let lockedBranch = INVENTORY_BRANCH;
+  let posLockedBranch = '';
+  let urlBranchParam = '';
+  let posConfig = { allowedBranches: POS_BRANCHES.slice(), categories: [], items: [] };
+  let SHEET_RECIPE_BOM = { bomById: {}, bomByName: {} };
+
+  /* ------------------------- BASIC HELPERS ------------------------- */
   function readCache(key) {
     try {
-      const raw = localStorage.getItem(HC_CACHE_PREFIX + key);
+      const raw = localStorage.getItem(key);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return parsed && parsed.data !== undefined ? parsed.data : parsed;
-    } catch (_) {
-      return null;
-    }
+      return parsed && parsed.data !== undefined ? parsed.data : null;
+    } catch (e) { return null; }
   }
 
   function writeCache(key, data) {
-    try {
-      localStorage.setItem(HC_CACHE_PREFIX + key, JSON.stringify({ ts: Date.now(), data }));
-    } catch (_) {}
+    try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: data })); } catch (e) {}
   }
 
-  function enqueuePendingAction(action, payload, label) {
+  function readStorageJson_(storage, key, fallback) {
     try {
-      const list = JSON.parse(localStorage.getItem(HC_PENDING_QUEUE_KEY) || "[]");
-      list.push({ id: "Q-" + Date.now(), action, payload, label, createdAt: new Date().toISOString() });
-      localStorage.setItem(HC_PENDING_QUEUE_KEY, JSON.stringify(list));
-    } catch (_) {}
+      if (!storage || !key) return fallback;
+      const raw = storage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
   }
 
+  function writeStorageJson_(storage, key, value) {
+    try {
+      if (!storage || !key) return;
+      storage.setItem(key, JSON.stringify(value));
+    } catch (e) {}
+  }
+
+  function getUrlBranchParam() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const raw = (params.get('branch') || '').trim().toUpperCase();
+      if (raw === 'BLVD.2' || raw === 'BLVD-02' || raw === 'BLVD2') return 'BLVD.2';
+      if (raw === 'BLVD.1' || raw === 'BLVD-01' || raw === 'BLVD1') return 'BLVD.1';
+      return '';
+    } catch (e) { return ''; }
+  }
+
+  function getLocalDateIso(d) {
+    const dt = d || new Date();
+    return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2);
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function escapeJsSingleQuote_(val) {
+    return String(val == null ? '' : val)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\r/g, '\\r')
+      .replace(/\n/g, '\\n');
+  }
+
+  function setElValue(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  }
+
+  function setElText(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.innerText = text;
+  }
+
+  function setElHtml(id, html) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  }
+
+  function toggleElClass(id, className, force) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle(className, force);
+  }
+
+  function openModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add("open");
+  }
+
+  function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("open");
+  }
+
+  function setBgBadge(state, text) {
+    const el = document.getElementById('bgSyncBadge');
+    if (!el) return;
+    clearTimeout(bgBadgeTimer);
+    el.className = 'bg-sync-badge ' + state;
+    el.innerText = text;
+    if (state === 'saved') {
+      const pending = pendingBackgroundSaves || 0;
+      bgBadgeTimer = setTimeout(function() {
+        if (pending === 0) el.className = 'bg-sync-badge';
+      }, 2500);
+    }
+  }
+
+  function clearSalesReportCaches() {
+    try {
+      const prefix = CACHE_KEYS.SALES_REP_PREFIX;
+      Object.keys(localStorage).forEach(function(k) {
+        if (k.indexOf(prefix) === 0) localStorage.removeItem(k);
+      });
+    } catch (e) {}
+  }
+
+  /* ------------------------- GAS API ------------------------- */
   async function callGasApi(action, payload = {}) {
     const url = (typeof GAS_WEB_APP_URL !== "undefined" && GAS_WEB_APP_URL) || window.API_URL;
     if (!url) throw new Error("GAS_WEB_APP_URL is missing");
@@ -1273,373 +1470,21 @@
     }
     return json && json.data !== undefined ? json.data : json;
   }
-async function callGasApiWithRetry(action, payload = {}, retries = 2) {
-  for (let i = 0; i <= retries; i++) {
-    try {
-      return await callGasApi(action, payload);
-    } catch (err) {
-      const msg = String((err && err.message) || "");
-      const isLock = /lock|busy|timeout/i.test(msg);
-      if (!isLock || i === retries) throw err;
-      await new Promise((r) => setTimeout(r, 800 * (i + 1)));
-    }
-  }
-}
-  function openModal(id) {
-    const el = document.getElementById(id);
-    if (el) el.classList.add("open");
-  }
 
-  function closeModal(id) {
-    const el = document.getElementById(id);
-    if (el) el.classList.remove("open");
-  }
-
-  function selectReturnMethod(method) {
-    returnRefundMethod = method;
-    const cashBtn = document.getElementById("retBtnCash");
-    const cardBtn = document.getElementById("retBtnCard");
-    if (cashBtn) cashBtn.classList.toggle("btn-green", method === "Cash");
-    if (cardBtn) cardBtn.classList.toggle("btn-green", method === "Card (Mada)");
-  }
-
-  async function confirmAdminOrderReturn() {
-    const statusEl = document.getElementById("retStatusMsg");
-    const orderIdEl = document.getElementById("retOrderIdInput");
-    const orderId = String((orderIdEl && orderIdEl.value) || window.selectedReturnOrderId || "").trim();
-    const adminPin = String((document.getElementById("retAdminPinInput") || {}).value || "").trim();
-    const reason = String((document.getElementById("retReasonInput") || {}).value || "").trim() || "Customer Return";
-
-    if (!orderId) {
-      if (statusEl) { statusEl.style.color = "#dc2626"; statusEl.textContent = "Order ID required"; }
-      return;
-    }
-
-    try {
-      if (statusEl) { statusEl.style.color = "#0f766e"; statusEl.textContent = "Processing return..."; }
-      const res = await callGasApi("processPosOrderReturn", {
-        orderId,
-        adminPin,
-        refundMethod: returnRefundMethod,
-        reason
-      });
-      if (statusEl) { statusEl.style.color = "#16a34a"; statusEl.textContent = "Returned: " + (res.orderId || orderId); }
-      if (typeof loadData === "function") await loadData(true);
-    } catch (err) {
-      if (statusEl) { statusEl.style.color = "#dc2626"; statusEl.textContent = err.message; }
-    }
-  }
-
-  const DEFAULT_CASHIER_BRANCH_MAP = {
-    "abdul kader": "BLVD.2",
-    "abdul": "BLVD.2",
-    "tamim": "BLVD.1"
-  };
-
-  function getDefaultBranchForCashier(cashierName) {
-    const clean = String(cashierName || "").trim().toLowerCase();
-    if (!clean) return "";
-    if (DEFAULT_CASHIER_BRANCH_MAP[clean]) return DEFAULT_CASHIER_BRANCH_MAP[clean];
-    if (clean.indexOf("abdul") !== -1) return "BLVD.2";
-    if (clean.indexOf("tamim") !== -1) return "BLVD.1";
-    return "";
-  }
-
-  function getDefaultCashierNameForBranch(branchName) {
-    const b = String(branchName || "").trim().toUpperCase();
-    if (b === "BLVD.2") return "Abdul Kader";
-    if (b === "BLVD.1") return "Tamim";
-    return "";
-  }
-
-  function applyBranchToPosSelect(targetBranch) {
-    const branchSel = document.getElementById("posBranch");
-    if (!branchSel || !targetBranch) return;
-
-    const cleanBranch = String(targetBranch).trim().toUpperCase();
-    const prevBranch = String((typeof posLockedBranch !== "undefined" ? posLockedBranch : "") || branchSel.value || "").trim().toUpperCase();
-    const branchChanged = Boolean(prevBranch && prevBranch !== cleanBranch);
-    if (typeof posLockedBranch !== "undefined") posLockedBranch = cleanBranch;
-
-    let found = false;
-    for (let i = 0; i < branchSel.options.length; i++) {
-      if (String(branchSel.options[i].value || "").trim().toUpperCase() === cleanBranch) {
-        found = true;
-        break;
-      }
-    }
-
-    if (!found) {
-      const opt = document.createElement("option");
-      opt.value = cleanBranch;
-      opt.text = cleanBranch;
-      branchSel.appendChild(opt);
-    }
-
-    branchSel.value = cleanBranch;
-    branchSel.disabled = true;
-
-    if (branchChanged) {
-      if (typeof clearCartForBranchSwitch === "function") clearCartForBranchSwitch(cleanBranch);
-      if (typeof refreshActiveShift === "function") refreshActiveShift();
-    }
-    if (typeof renderCart === "function") {
-      renderCart();
-    }
-  }
-
-  function syncDefaultCashierForBranch(branchName) {
-    const targetName = getDefaultCashierNameForBranch(branchName).toLowerCase();
-    const sel = document.getElementById("loginCashierSelect");
-    if (!sel || !targetName || sel.options.length === 0) return;
-
-    for (let i = 0; i < sel.options.length; i++) {
-      const optText = String(sel.options[i].text || "").trim().toLowerCase();
-      const optVal = String(sel.options[i].value || "").trim().toLowerCase();
-      if (optText.indexOf(targetName) !== -1 || optVal.indexOf(targetName) !== -1) {
-        sel.selectedIndex = i;
-        break;
+  async function callGasApiWithRetry(action, payload = {}, retries = 2) {
+    for (let i = 0; i <= retries; i++) {
+      try {
+        return await callGasApi(action, payload);
+      } catch (err) {
+        const msg = String((err && err.message) || "");
+        const isLock = /lock|busy|timeout/i.test(msg);
+        if (!isLock || i === retries) throw err;
+        await new Promise((r) => setTimeout(r, 800 * (i + 1)));
       }
     }
   }
 
-  function syncDefaultBranchForCashier(cashierName) {
-    const mappedBranch = getDefaultBranchForCashier(cashierName);
-    if (!mappedBranch) return;
-    applyBranchToPosSelect(mappedBranch);
-  }
-
-function bindCashierBranchSync() {
-    const sel = document.getElementById("loginCashierSelect");
-    if (sel && !sel.dataset.branchSyncBound) {
-      sel.dataset.branchSyncBound = "1";
-      sel.addEventListener("change", function() {
-        const chosenText = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "";
-        const chosenVal = sel.value || "";
-        syncDefaultBranchForCashier(chosenText || chosenVal);
-      });
-    }
-
-    const shiftBranch = (typeof activeShift !== "undefined" && activeShift && activeShift.isOpen && activeShift.branch)
-      ? String(activeShift.branch).trim().toUpperCase()
-      : "";
-    if (shiftBranch === "BLVD.1" || shiftBranch === "BLVD.2") {
-      posLockedBranch = shiftBranch;
-      writeStorageJson_(localStorage, POS_BRANCH_STORAGE_KEY, shiftBranch);
-      applyBranchToPosSelect(shiftBranch);
-      return;
-    }
-
-  const activeCashierName =
-    (typeof currentCashier !== "undefined" && currentCashier && (currentCashier.name || currentCashier.cashierName)) ||
-    (typeof sel !== "undefined" && sel && sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : "") ||
-    "";
-
-  if (activeCashierName && typeof syncDefaultBranchForCashier === "function") {
-    syncDefaultBranchForCashier(activeCashierName);
-  }
-}
-
-document.addEventListener("DOMContentLoaded", function() {
-  if (typeof bindCashierBranchSync === "function") {
-    bindCashierBranchSync();
-    setTimeout(function() {
-      if (!window.__hcManualBranchOverride) bindCashierBranchSync();
-    }, 350);
-    setTimeout(function() {
-      if (!window.__hcManualBranchOverride) bindCashierBranchSync();
-    }, 1000);
-  }
-});
-
-const ARABIC_ITEM_NAMES = {
-  "chapati plain": "جباتي سادة",
-  "chapati only": "جباتي سادة",
-  "chapati cheese": "جباتي جبن",
-  "chapati egg": "جباتي بيض",
-  "chapati egg cheese": "جباتي بيض وجبن",
-  "chapati egg & cheese": "جباتي بيض وجبن",
-  "chapati special": "جباتي خاص",
-  "chapati nutella": "جباتي نوتيلا",
-  "chapati honey": "جباتي عسل",
-  "karak tea": "شاي كرك",
-  "tea": "شاي",
-  "coffee": "قهوة",
-  "fries": "بطاطس مقلية",
-  "french fries": "بطاطس مقلية",
-  "cola": "كولا",
-  "pepsi": "بيبسي",
-  "mountain dew": "ماونتن ديو",
-  "7up": "سفن أب",
-  "water": "مياه"
-};
-
-const PENDING_QUEUE_KEY = 'hazzat_pos_pending_queue_v1';
-const MENU_ARABIC_KEY = 'hazzat_menu_arabic_names_v1';
-
-const CACHE_KEYS = {
-  APP_CFG: 'hazzat_cache_app_cfg_blvd_v2',
-  DASH_STOCK: 'hazzat_cache_dash_stock_blvd_v1',
-  RECENT_ENTRY: 'hazzat_cache_recent_entry_blvd_v1',
-  SALES_REP_PREFIX: 'hazzat_cache_sales_rep_blvd_v1_',
-  MENU_IMAGES: 'hazzat_menu_images_blvd_v2'
-};
-
-function safeLoadJson_(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch (e) {
-    return fallback;
-  }
-}
-
-const POS_MENU_CACHE_PREFIX = 'hazzat_pos_menu_v1_';
-const POS_BRANCH_STORAGE_KEY = 'hazzat_pos_locked_branch_v1';
-
-function getUrlBranchParam() {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const raw = (params.get('branch') || '').trim().toUpperCase();
-    if (raw === 'BLVD.2' || raw === 'BLVD-02' || raw === 'BLVD2') return 'BLVD.2';
-    if (raw === 'BLVD.1' || raw === 'BLVD-01' || raw === 'BLVD1') return 'BLVD.1';
-    return '';
-  } catch (e) {
-    return '';
-  }
-}
-  function readStorageJson_(storage, key, fallback) {
-    try {
-      if (!storage || !key) return fallback;
-      const raw = storage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (e) {
-      return fallback;
-    }
-  }
-
-  function writeStorageJson_(storage, key, value) {
-    try {
-      if (!storage || !key) return;
-      storage.setItem(key, JSON.stringify(value));
-    } catch (e) {}
-  }
-
-  function normalizeMenuCacheRecord_(record) {
-    if (!record || typeof record !== 'object') return null;
-    if (!Array.isArray(record.items) || record.items.length === 0) return null;
-    return {
-      savedAt: Number(record.savedAt) || 0,
-      branch: String(record.branch || '').trim(),
-      categories: Array.isArray(record.categories) ? record.categories : [],
-      items: record.items
-    };
-  }
-
-  function getMenuCacheKey_(branch, fallbackBranch) {
-    const b = String(
-      branch ||
-      fallbackBranch ||
-      (typeof INVENTORY_BRANCH !== 'undefined' ? INVENTORY_BRANCH : '') ||
-      'DEFAULT'
-    ).trim().toUpperCase();
-    return POS_MENU_CACHE_PREFIX + b;
-  }
-
-  function loadCachedMenuState_(branch, fallbackBranch) {
-    const key = getMenuCacheKey_(branch, fallbackBranch);
-    const localRec = normalizeMenuCacheRecord_(readStorageJson_(localStorage, key, null));
-    if (localRec) return localRec;
-
-    const sessionRec = normalizeMenuCacheRecord_(readStorageJson_(sessionStorage, key, null));
-    return sessionRec;
-  }
-  function saveCachedMenuState_(branch, payload) {
-    if (!payload || !Array.isArray(payload.items) || payload.items.length === 0) return;
-    const key = getMenuCacheKey_(branch, urlBranchParam);
-    const record = {
-      savedAt: Date.now(),
-      branch: branch || '',
-      categories: Array.isArray(payload.categories) ? payload.categories : [],
-      items: payload.items
-    };
-    writeStorageJson_(localStorage, key, record);
-    writeStorageJson_(sessionStorage, key, record);
-  }
-
-  let allProducts = [];
-  let allBranches = [INVENTORY_BRANCH];
-  let dashboardStock = [];
-  let menuImagesMap = (typeof loadMenuImagesMap === 'function')
-    ? loadMenuImagesMap()
-    : readStorageJson_(localStorage, CACHE_KEYS.MENU_IMAGES, {});
-  let customArabicMap = (typeof loadCustomArabicMap === 'function')
-    ? loadCustomArabicMap()
-    : readStorageJson_(localStorage, MENU_ARABIC_KEY, {});
-  let cashierList = [];
-
-  let currentCashier =
-    readStorageJson_(sessionStorage, 'hazzat_pos_cashier', null) ||
-    readStorageJson_(localStorage, 'hazzat_pos_cashier', null);
-
-  let activeShift = { isOpen: false };
-  let activePosCategory = 'ALL';
-  let cart = [];
-  let orderType = 'Takeaway';
-  let paymentMethod = 'Card (Mada)';
-  let lastReportOrders = [];
-  let pendingBackgroundSaves = 0;
-  let bgBadgeTimer = null;
-
-  let lockedBranch = INVENTORY_BRANCH;
-  let urlBranchParam = getUrlBranchParam();
-  let posLockedBranch =
-    urlBranchParam ||
-    (currentCashier && (currentCashier.branch || currentCashier.assignedBranch)) ||
-    readStorageJson_(localStorage, POS_BRANCH_STORAGE_KEY, '') ||
-    '';
-
-  const cachedMenuInit = loadCachedMenuState_(posLockedBranch, urlBranchParam);
-  let posConfig = {
-    allowedBranches: POS_BRANCHES.slice(),
-    categories: (cachedMenuInit && cachedMenuInit.categories) || [],
-    items: (cachedMenuInit && cachedMenuInit.items) || []
-  };
-
-  function setElValue(id, val) {
-    const el = document.getElementById(id);
-    if (el) el.value = val;
-  }
-
-  function setElText(id, text) {
-    const el = document.getElementById(id);
-    if (el) el.innerText = text;
-  }
-
-  function setElHtml(id, html) {
-    const el = document.getElementById(id);
-    if (el) el.innerHTML = html;
-  }
-
-  function toggleElClass(id, className, force) {
-    const el = document.getElementById(id);
-    if (el) el.classList.toggle(className, force);
-  }
-
-  function getLocalDateIso(d) {
-    const dt = d || new Date();
-    return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2);
-  }
-
-  const todayIso = getLocalDateIso();
-  setElValue('date', todayIso);
-  setElValue('posDate', todayIso);
-  setElValue('repDate', todayIso);
-
-  function escapeHtml(str) {
-    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
+  /* ------------------------- IMAGE / ARABIC MAPS ------------------------- */
   function isValidImageSrc(src) {
     const clean = String(src || '').trim();
     if (!clean) return false;
@@ -1651,143 +1496,41 @@ function getUrlBranchParam() {
            clean.indexOf('/') === 0;
   }
 
-  function applySavedTopbarLogo() {
-    const logoImg = document.getElementById('hcBrandLogo');
-    const monoEl = document.getElementById('hcFallbackMonogram');
-    let saved = '';
-    try { saved = localStorage.getItem(HC_TOPBAR_LOGO_KEY) || ''; } catch (e) {}
-    const targetSrc = (saved && isValidImageSrc(saved)) ? saved : DEFAULT_REPO_LOGO;
-    if (logoImg) {
-      logoImg.src = targetSrc;
-      logoImg.style.display = 'block';
-      if (monoEl) monoEl.style.display = 'none';
-    }
-  }
-  function handleTopbarLogoUpload(inputEl) {
-    const file = inputEl && inputEl.files && inputEl.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = function(ev) {
-      const dataUrl = String(ev.target.result || '');
-      if (isValidImageSrc(dataUrl)) {
-        try {
-          const logoKey = (typeof HC_TOPBAR_LOGO_KEY !== 'undefined') ? HC_TOPBAR_LOGO_KEY : 'hc_topbar_logo';
-          localStorage.setItem(logoKey, dataUrl);
-        } catch (e) {}
-        if (typeof applySavedTopbarLogo === 'function') applySavedTopbarLogo();
-        if (typeof setBgBadge === 'function') setBgBadge('saved', 'Logo Updated ✓');
-      }
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function loadPendingQueue() {
-    try {
-      const raw = localStorage.getItem(PENDING_QUEUE_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      return Array.isArray(arr) ? arr : [];
-    } catch (e) { return []; }
-  }
-
-  function savePendingQueue(q) {
-    try {
-      localStorage.setItem(PENDING_QUEUE_KEY, JSON.stringify(q || []));
-    } catch (e) {}
-  }
-
-  function enqueuePendingAction(action, payload, metaLabel) {
-    const q = loadPendingQueue();
-    const safePayload = (payload && typeof payload === 'object') ? payload : {};
-    const cashierObj = (typeof currentCashier !== 'undefined' && currentCashier) ? currentCashier : null;
-    const cashierName = String(
-      safePayload.cashierName ||
-      (cashierObj && (cashierObj.name || cashierObj.cashierName)) ||
-      ''
-    ).trim();
-    const branchName = String(
-      safePayload.branch ||
-      (typeof posLockedBranch !== 'undefined' && posLockedBranch) ||
-      (typeof getActivePosBranch === 'function' ? getActivePosBranch() : '') ||
-      ''
-    ).trim();
-
-    q.push({
-      id: 'Q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-      action: action,
-      payload: Object.assign({}, safePayload, {
-        cashierName: cashierName || safePayload.cashierName || '',
-        branch: branchName || safePayload.branch || ''
-      }),
-      cashierName: cashierName,
-      branch: branchName,
-      label: metaLabel || action,
-      createdAt: new Date().toISOString()
-    });
-    savePendingQueue(q);
-    renderPendingQueueBanner();
-  }
-
-  function renderPendingQueueBanner() {
-    const q = loadPendingQueue();
-    let bar = document.getElementById('pendingQueueBar');
-    if (!q.length) {
-      if (bar) bar.remove();
-      return;
-    }
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'pendingQueueBar';
-      bar.style.cssText = 'position:fixed; bottom:12px; left:12px; z-index:9999; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:10px; padding:8px 12px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:10px; box-shadow:0 4px 12px rgba(0,0,0,0.12);';
-      document.body.appendChild(bar);
-    }
-    const countText = escapeHtml(String(q.length));
-    bar.innerHTML = '<span>⏳ Pending sync: ' + countText + '</span>' +
-      '<button type="button" class="pill-btn btn-outline" style="padding:4px 8px; font-size:11px;" onclick="flushPendingQueue()">Retry</button>';
+  function safeIsValidImageSrc(src) {
+    return isValidImageSrc(src);
   }
 
   function saveMenuImagesMap() {
     try {
-      if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.MENU_IMAGES && typeof menuImagesMap !== 'undefined') {
-        localStorage.setItem(CACHE_KEYS.MENU_IMAGES, JSON.stringify(menuImagesMap));
-      }
+      localStorage.setItem(CACHE_KEYS.MENU_IMAGES, JSON.stringify(menuImagesMap));
     } catch (e) {
       // iPad storage quota exceeded হলে base64 data-URL বাদ দিয়ে শুধু URL/path রেখে আবার চেষ্টা
       try {
         const slim = {};
-        const srcMap = (typeof menuImagesMap !== 'undefined' && menuImagesMap) ? menuImagesMap : {};
-        Object.keys(srcMap).forEach(function(k) {
-          const v = String(srcMap[k] || '');
+        Object.keys(menuImagesMap || {}).forEach(function(k) {
+          const v = String(menuImagesMap[k] || '');
           if (v && v.indexOf('data:image/') !== 0) slim[k] = v;
         });
         menuImagesMap = slim;
-        if (typeof window !== 'undefined') window.menuImagesMap = slim;
-        if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.MENU_IMAGES) {
-          localStorage.setItem(CACHE_KEYS.MENU_IMAGES, JSON.stringify(slim));
-        }
+        localStorage.setItem(CACHE_KEYS.MENU_IMAGES, JSON.stringify(slim));
       } catch (_) {}
     }
   }
+
   function loadCustomArabicMap() {
     try {
-      const key = (typeof MENU_ARABIC_KEY !== 'undefined') ? MENU_ARABIC_KEY : 'hc_custom_arabic_map';
-      const raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(MENU_ARABIC_KEY);
       return raw ? JSON.parse(raw) : {};
-    } catch (e) {
-      return {};
-    }
+    } catch (e) { return {}; }
   }
 
   function saveCustomArabicMap() {
     try {
-      const key = (typeof MENU_ARABIC_KEY !== 'undefined') ? MENU_ARABIC_KEY : 'hc_custom_arabic_map';
-      if (typeof customArabicMap !== 'undefined') {
-        localStorage.setItem(key, JSON.stringify(customArabicMap));
-      }
+      localStorage.setItem(MENU_ARABIC_KEY, JSON.stringify(customArabicMap));
     } catch (e) {}
   }
 
   function storeItemArabicName(itemId, itemName, arName) {
-    if (typeof customArabicMap === 'undefined' || !customArabicMap) return;
     const cleanAr = String(arName || '').trim();
     if (itemId) {
       const kId = 'id:' + String(itemId).toLowerCase();
@@ -1802,53 +1545,42 @@ function getUrlBranchParam() {
     saveCustomArabicMap();
   }
 
+  function getArabicName(enName) {
+    const key = String(enName || '').trim().toLowerCase();
+    if (!key) return '';
+    if (ARABIC_ITEM_NAMES[key]) return ARABIC_ITEM_NAMES[key];
+    const keys = Object.keys(ARABIC_ITEM_NAMES);
+    for (let i = 0; i < keys.length; i++) {
+      if (key.indexOf(keys[i]) !== -1) return ARABIC_ITEM_NAMES[keys[i]];
+    }
+    return '';
+  }
+
   function getItemArabicName(itemId, itemName, explicitAr) {
     const direct = String(explicitAr || '').trim();
     if (direct) return direct;
-    if (typeof customArabicMap !== 'undefined' && customArabicMap) {
-      if (itemId) {
-        const byId = customArabicMap['id:' + String(itemId).toLowerCase()];
-        if (byId) return byId;
-      }
-      if (itemName) {
-        const byName = customArabicMap['name:' + String(itemName).trim().toLowerCase()];
-        if (byName) return byName;
-      }
+    if (itemId) {
+      const byId = customArabicMap['id:' + String(itemId).toLowerCase()];
+      if (byId) return byId;
     }
-    return (typeof getArabicName === 'function') ? getArabicName(itemName) : '';
-  }
-
-  function autoFillArabicSuggestion() {
-    const nameEl = document.getElementById('admItemName');
-    const arEl = document.getElementById('admItemNameAr');
-    if (!nameEl || !arEl) return;
-    if (String(arEl.value || '').trim()) return;
-    const guess = (typeof getArabicName === 'function') ? getArabicName(nameEl.value) : '';
-    if (guess) {
-      arEl.value = guess;
+    if (itemName) {
+      const byName = customArabicMap['name:' + String(itemName).trim().toLowerCase()];
+      if (byName) return byName;
     }
-  }
-
-  function safeIsValidImageSrc(src) {
-    return (typeof isValidImageSrc === 'function')
-      ? isValidImageSrc(src)
-      : /^(https?:\/\/|data:image\/|blob:|\.?\/)/i.test(String(src || '').trim());
+    return getArabicName(itemName);
   }
 
   function getItemImageUrl(itemId, itemName, explicitImage) {
     const direct = String(explicitImage || '').trim();
     if (direct && safeIsValidImageSrc(direct)) return direct;
-    if (typeof menuImagesMap !== 'undefined' && menuImagesMap) {
-      const byId = itemId ? menuImagesMap['id:' + String(itemId).toLowerCase()] : '';
-      if (byId && safeIsValidImageSrc(byId)) return byId;
-      const byName = itemName ? menuImagesMap['name:' + String(itemName).trim().toLowerCase()] : '';
-      if (byName && safeIsValidImageSrc(byName)) return byName;
-    }
+    const byId = itemId ? menuImagesMap['id:' + String(itemId).toLowerCase()] : '';
+    if (byId && safeIsValidImageSrc(byId)) return byId;
+    const byName = itemName ? menuImagesMap['name:' + String(itemName).trim().toLowerCase()] : '';
+    if (byName && safeIsValidImageSrc(byName)) return byName;
     return '';
   }
 
   function storeItemImageUrl(itemId, itemName, imgUrl) {
-    if (typeof menuImagesMap === 'undefined' || !menuImagesMap) return;
     const cleanUrl = String(imgUrl || '').trim();
     if (itemId) {
       const kId = 'id:' + String(itemId).toLowerCase();
@@ -1861,6 +1593,15 @@ function getUrlBranchParam() {
       else delete menuImagesMap[kName];
     }
     saveMenuImagesMap();
+  }
+
+  function autoFillArabicSuggestion() {
+    const nameEl = document.getElementById('admItemName');
+    const arEl = document.getElementById('admItemNameAr');
+    if (!nameEl || !arEl) return;
+    if (String(arEl.value || '').trim()) return;
+    const guess = getArabicName(nameEl.value);
+    if (guess) arEl.value = guess;
   }
 
   function updateModalImagePreview(url) {
@@ -1953,303 +1694,126 @@ function getUrlBranchParam() {
     reader.readAsDataURL(file);
   }
 
-  function getArabicName(enName) {
-    const key = String(enName || '').trim().toLowerCase();
-    if (!key || typeof ARABIC_ITEM_NAMES === 'undefined' || !ARABIC_ITEM_NAMES) return '';
-    if (ARABIC_ITEM_NAMES[key]) return ARABIC_ITEM_NAMES[key];
-    const keys = Object.keys(ARABIC_ITEM_NAMES);
-    for (let i = 0; i < keys.length; i++) {
-      if (key.indexOf(keys[i]) !== -1) return ARABIC_ITEM_NAMES[keys[i]];
-    }
-    return '';
-  }
-
+  /* ------------------------- BRANCH HELPERS ------------------------- */
   function getBranchAddress(branchName) {
-    const fallbackMap = {
-      'BLVD.1': 'Boulevard City, Riyadh, Saudi Arabia',
-      'BLVD.2': 'Boulevard City, Riyadh, Saudi Arabia'
-    };
-    const addrMap = (typeof BRANCH_ADDRESSES !== 'undefined' && BRANCH_ADDRESSES) ? BRANCH_ADDRESSES : fallbackMap;
     const b = String(branchName || '').trim();
-    if (addrMap[b]) return addrMap[b];
-    if (b.toLowerCase().indexOf('blvd.2') !== -1) return addrMap['BLVD.2'] || fallbackMap['BLVD.2'];
-    return addrMap['BLVD.1'] || fallbackMap['BLVD.1'];
-  }
-
-  function setBgBadge(state, text) {
-    const el = document.getElementById('bgSyncBadge');
-    if (!el) return;
-    if (typeof bgBadgeTimer !== 'undefined') clearTimeout(bgBadgeTimer);
-    el.className = 'bg-sync-badge ' + state;
-    el.innerText = text;
-    if (state === 'saved') {
-      const pending = (typeof pendingBackgroundSaves !== 'undefined') ? pendingBackgroundSaves : 0;
-      const timer = setTimeout(function() {
-        if (pending === 0) el.className = 'bg-sync-badge';
-      }, 2500);
-      if (typeof bgBadgeTimer !== 'undefined') bgBadgeTimer = timer;
-    }
-  }
-
-  function writeCache(key, data) {
-    try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: data })); } catch (e) {}
-  }
-
-  function readCache(key) {
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && parsed.data !== undefined ? parsed.data : null;
-    } catch (e) { return null; }
-  }
-
-  function clearSalesReportCaches() {
-    try {
-      const prefix = (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.SALES_REP_PREFIX) ? CACHE_KEYS.SALES_REP_PREFIX : 'hc_sales_rep_';
-      Object.keys(localStorage).forEach(function(k) {
-        if (k.indexOf(prefix) === 0) localStorage.removeItem(k);
-      });
-    } catch (e) {}
-  }
-
-  function getUrlBranchParam() {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const raw = (params.get('branch') || '').trim().toUpperCase();
-      if (raw === 'BLVD.2' || raw === 'BLVD-02' || raw === 'BLVD2') return 'BLVD.2';
-      if (raw === 'BLVD.1' || raw === 'BLVD-01' || raw === 'BLVD1') return 'BLVD.1';
-      return '';
-    } catch (e) { return ''; }
+    if (BRANCH_ADDRESSES[b]) return BRANCH_ADDRESSES[b];
+    if (b.toLowerCase().indexOf('blvd.2') !== -1) return BRANCH_ADDRESSES['BLVD.2'];
+    return BRANCH_ADDRESSES['BLVD.1'];
   }
 
   function getActivePosBranch() {
-    const locked = (typeof posLockedBranch !== 'undefined') ? posLockedBranch : '';
-    if (locked === 'BLVD.2') return 'BLVD.2';
-    if (locked === 'BLVD.1') return 'BLVD.1';
-    const sel = (document.getElementById('posBranch') && document.getElementById('posBranch').value) || 'BLVD.1';
+    if (posLockedBranch === 'BLVD.2') return 'BLVD.2';
+    if (posLockedBranch === 'BLVD.1') return 'BLVD.1';
+    const selEl = document.getElementById('posBranch');
+    const sel = (selEl && selEl.value) || 'BLVD.1';
     return sel === 'BLVD.2' ? 'BLVD.2' : 'BLVD.1';
   }
 
-  function openModal(id) {
-    const el = document.getElementById(id);
-    if (el) el.classList.add('open');
+  function getDefaultBranchForCashier(cashierName) {
+    const clean = String(cashierName || "").trim().toLowerCase();
+    if (!clean) return "";
+    if (DEFAULT_CASHIER_BRANCH_MAP[clean]) return DEFAULT_CASHIER_BRANCH_MAP[clean];
+    if (clean.indexOf("abdul") !== -1) return "BLVD.2";
+    if (clean.indexOf("tamim") !== -1) return "BLVD.1";
+    return "";
   }
 
-  function closeModal(id) {
-    const el = document.getElementById(id);
-    if (el) el.classList.remove('open');
+  function getDefaultCashierNameForBranch(branchName) {
+    const b = String(branchName || "").trim().toUpperCase();
+    if (b === "BLVD.2") return "Abdul Kader";
+    if (b === "BLVD.1") return "Tamim";
+    return "";
   }
 
-  function switchView(v) {
-    const map = {
-      pos: ['viewPos', 'navPos'],
-      reports: ['viewReports', 'navReports'],
-      menuAdmin: ['viewMenuAdmin', 'navMenuAdmin'],
-      entry: ['viewEntry', 'navEntry'],
-      dash: ['viewDash', 'navDash']
-    };
-    Object.keys(map).forEach(function(k) {
-      if (typeof toggleElClass === 'function') {
-        toggleElClass(map[k][0], 'active', k === v);
-        toggleElClass(map[k][1], 'active', k === v);
+  function applyBranchToPosSelect(targetBranch) {
+    const branchSel = document.getElementById("posBranch");
+    if (!branchSel || !targetBranch) return;
+
+    const cleanBranch = String(targetBranch).trim().toUpperCase();
+    const prevBranch = String(posLockedBranch || branchSel.value || "").trim().toUpperCase();
+    const branchChanged = Boolean(prevBranch && prevBranch !== cleanBranch);
+    posLockedBranch = cleanBranch;
+
+    let found = false;
+    for (let i = 0; i < branchSel.options.length; i++) {
+      if (String(branchSel.options[i].value || "").trim().toUpperCase() === cleanBranch) {
+        found = true;
+        break;
       }
-    });
-    if (v === 'dash' && typeof loadDashboard === 'function') loadDashboard(false);
-    if (v === 'reports' && typeof loadSalesReport === 'function') loadSalesReport(false);
-    if (v === 'menuAdmin' && typeof renderAdminMenuTable === 'function') renderAdminMenuTable();
+    }
+    if (!found) {
+      const opt = document.createElement("option");
+      opt.value = cleanBranch;
+      opt.text = cleanBranch;
+      branchSel.appendChild(opt);
+    }
+    branchSel.value = cleanBranch;
+    branchSel.disabled = true;
+
+    if (branchChanged) {
+      clearCartForBranchSwitch(cleanBranch);
+      refreshActiveShift();
+    }
+    renderCart();
   }
 
-  const POS_STAFF_USERS = [
-    { name: 'Admin', role: 'Admin' },
-    { name: 'Cashier 1', role: 'Cashier' },
-    { name: 'Cashier 2', role: 'Cashier' }
-  ];
-
- function applyAppConfig(cfg) {
-  if (!cfg || cfg.ok === false) return;
-  const invBranch = (typeof INVENTORY_BRANCH !== 'undefined' && INVENTORY_BRANCH) ? INVENTORY_BRANCH : 'BLVD';
-  const posBranches = (typeof POS_BRANCHES !== 'undefined' && Array.isArray(POS_BRANCHES) && POS_BRANCHES.length)
-    ? POS_BRANCHES
-    : ['BLVD.1', 'BLVD.2'];
-  const urlBranch = (typeof urlBranchParam !== 'undefined' && urlBranchParam)
-    ? urlBranchParam
-    : (typeof getUrlBranchParam === 'function' ? getUrlBranchParam() : '');
-
-  if (Array.isArray(cfg.products) && cfg.products.length > 0) {
-    allProducts = cfg.products;
-  }
-  allBranches = [invBranch];
-
-  const posSelect = document.getElementById('posBranch');
-  if (posSelect) {
-    posSelect.innerHTML = posBranches.map(function(b) {
-      return '<option value="' + escapeHtml(b) + '">' + escapeHtml(b) + '</option>';
-    }).join('');
-
-    if (urlBranch === 'BLVD.1' || urlBranch === 'BLVD.2') {
-      if (typeof posLockedBranch !== 'undefined') posLockedBranch = urlBranch;
-      posSelect.value = urlBranch;
-      posSelect.disabled = true;
-    } else if (!posSelect.value) {
-      posSelect.value = 'BLVD.1';
+  function syncDefaultCashierForBranch(branchName) {
+    const targetName = getDefaultCashierNameForBranch(branchName).toLowerCase();
+    const sel = document.getElementById("loginCashierSelect");
+    if (!sel || !targetName || sel.options.length === 0) return;
+    for (let i = 0; i < sel.options.length; i++) {
+      const optText = String(sel.options[i].text || "").trim().toLowerCase();
+      const optVal = String(sel.options[i].value || "").trim().toLowerCase();
+      if (optText.indexOf(targetName) !== -1 || optVal.indexOf(targetName) !== -1) {
+        sel.selectedIndex = i;
+        break;
+      }
     }
   }
 
-  const rawPosCfg = (cfg.posConfig && typeof cfg.posConfig === 'object') ? cfg.posConfig : null;
-  const fallbackItems = Array.isArray(cfg.items) ? cfg.items : [];
-  const fallbackCats = Array.isArray(cfg.categories) ? cfg.categories : [];
+  function syncDefaultBranchForCashier(cashierName) {
+    const mappedBranch = getDefaultBranchForCashier(cashierName);
+    if (!mappedBranch) return;
+    applyBranchToPosSelect(mappedBranch);
+  }
 
-  if (rawPosCfg || fallbackItems.length > 0) {
-    const prevItems = (typeof posConfig !== 'undefined' && posConfig && Array.isArray(posConfig.items)) ? posConfig.items : [];
-    const prevCats = (typeof posConfig !== 'undefined' && posConfig && Array.isArray(posConfig.categories)) ? posConfig.categories : [];
-    const nextItems = (rawPosCfg && Array.isArray(rawPosCfg.items)) ? rawPosCfg.items : fallbackItems;
-    const nextCats = (rawPosCfg && Array.isArray(rawPosCfg.categories)) ? rawPosCfg.categories : fallbackCats;
-
-    posConfig = {
-      allowedBranches: (rawPosCfg && Array.isArray(rawPosCfg.allowedBranches) && rawPosCfg.allowedBranches.length)
-        ? rawPosCfg.allowedBranches
-        : posBranches.slice(),
-      categories: nextCats.length > 0 ? nextCats : prevCats,
-      items: nextItems.length > 0 ? nextItems : prevItems
-    };
-
-    (posConfig.items || []).forEach(function(it) {
-      const id = it.id || it.itemId || '';
-      const name = it.name || it.itemName || '';
-      const cloudImg = String(it.image || it.imageUrl || it.photo || it.img || '').trim();
-      const cloudAr = String(it.nameAr || it.arabicName || it.name_ar || it.arName || '').trim();
-      if (cloudImg && cloudImg.indexOf('data:image/') !== 0 && typeof storeItemImageUrl === 'function') {
-        storeItemImageUrl(id, name, cloudImg);
-      }
-      if (cloudAr && typeof storeItemArabicName === 'function') {
-        storeItemArabicName(id, name, cloudAr);
-      }
-    });
-
-    if (typeof saveCachedMenuState_ === 'function' && posConfig.items.length > 0) {
-      const activeBranch = (typeof posLockedBranch !== 'undefined' && posLockedBranch)
-        ? posLockedBranch
-        : (urlBranch || (posSelect && posSelect.value) || (typeof getActivePosBranch === 'function' ? getActivePosBranch() : 'BLVD.1'));
-      saveCachedMenuState_(activeBranch, posConfig);
+  function bindCashierBranchSync() {
+    const sel = document.getElementById("loginCashierSelect");
+    if (sel && !sel.dataset.branchSyncBound) {
+      sel.dataset.branchSyncBound = "1";
+      sel.addEventListener("change", function() {
+        const chosenText = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "";
+        const chosenVal = sel.value || "";
+        syncDefaultBranchForCashier(chosenText || chosenVal);
+      });
     }
   }
 
-  if (cfg.brandLogo && typeof safeIsValidImageSrc === 'function' && safeIsValidImageSrc(cfg.brandLogo)) {
+  /* ------------------------- CASHIER SESSION ------------------------- */
+  function persistCashierSession(obj) {
+    if (!obj) return;
+    writeStorageJson_(sessionStorage, CASHIER_SESSION_KEY, obj);
+    writeStorageJson_(localStorage, CASHIER_SESSION_KEY, obj);
+  }
+
+  function clearCashierSession() {
+    try { sessionStorage.removeItem(CASHIER_SESSION_KEY); } catch (_) {}
+    try { localStorage.removeItem(CASHIER_SESSION_KEY); } catch (_) {}
+  }
+
+  function restoreCashierSessionSafe() {
+    if (currentCashier && currentCashier.name) return currentCashier;
     try {
-      const logoKey = (typeof HC_TOPBAR_LOGO_KEY !== 'undefined') ? HC_TOPBAR_LOGO_KEY : 'hc_topbar_logo';
-      localStorage.setItem(logoKey, cfg.brandLogo);
-    } catch (e) {}
-    if (typeof applySavedTopbarLogo === 'function') applySavedTopbarLogo();
-  }
-
-  if (Array.isArray(cfg.cashiers) && cfg.cashiers.some(function(item) { return item && String(item.name || '').trim() !== ''; })) {
-    cashierList = cfg.cashiers.slice();
-  } else if (typeof cashierList !== 'undefined' && !cashierList.length && typeof POS_STAFF_USERS !== 'undefined') {
-    cashierList = POS_STAFF_USERS.slice();
-  }
-
-  const branchEl = document.getElementById('branch');
-  if (branchEl) {
-    branchEl.innerHTML = '<option value="' + escapeHtml(invBranch) + '">' + escapeHtml(invBranch) + '</option>';
-    branchEl.value = invBranch;
-    branchEl.disabled = true;
-  }
-
-  const lockBtnEl = document.getElementById('lockBtn');
-  if (lockBtnEl) {
-    lockBtnEl.innerText = '🔒 ' + invBranch + ' Locked';
-    lockBtnEl.style.color = '#15803d';
-  }
-
-  const dashBranchEl = document.getElementById('dashBranch');
-  if (dashBranchEl) {
-    dashBranchEl.innerHTML = '<option value="' + escapeHtml(invBranch) + '">' + escapeHtml(invBranch) + '</option>';
-    dashBranchEl.value = invBranch;
-    dashBranchEl.disabled = true;
-  }
-
-  if (typeof onBranchChange === 'function') onBranchChange();
-  if (typeof updateProducts === 'function') updateProducts();
-  if (typeof initPosUI === 'function') initPosUI();
-  if (typeof populateCashierDropdown === 'function') populateCashierDropdown();
-
-  const menuAdminView = document.getElementById('viewMenuAdmin');
-  if (menuAdminView && menuAdminView.classList.contains('active') && typeof renderAdminMenuTable === 'function') {
-    renderAdminMenuTable();
-  }
-}
-  
-  function getEffectiveCashierList() {
-    const rawList = Array.isArray(cashierList) ? cashierList : [];
-    const cleaned = rawList.filter(function(u) {
-      return u && String(u.name || '').trim() !== '';
-    });
-    return cleaned.length > 0 ? cleaned : POS_STAFF_USERS;
-  }
-
-  async function initApp() {
-    updateCashierBadge();
-    const cachedCfg = (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.APP_CFG) ? readCache(CACHE_KEYS.APP_CFG) : null;
-    if (cachedCfg) applyAppConfig(cachedCfg);
-
-    try {
-      const cfg = await callGasApi('getAppConfig');
-      if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.APP_CFG) writeCache(CACHE_KEYS.APP_CFG, cfg);
-      applyAppConfig(cfg);
-      if (typeof refreshActiveShift === 'function') await refreshActiveShift();
-      populateCashierDropdown();
-      if (!currentCashier) openCashierLoginModal();
-    } catch (e) {
-      setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Init error'));
-      if (cachedCfg && !currentCashier) openCashierLoginModal();
-    }
-    if (typeof loadData === 'function') loadData(true);
-  }
-
- async function refreshMenuAndProducts() {
-  setBgBadge('saving', '⏳ Syncing menu & images from cloud...');
-  try {
-    const cfg = await callGasApi('getAppConfig');
-    if (!cfg || (cfg.ok === false)) {
-      throw new Error((cfg && cfg.error) || 'Empty app config received');
-    }
-    if (typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.APP_CFG && typeof writeCache === 'function') {
-      const hasItems = Array.isArray(cfg.items) && cfg.items.length > 0;
-      if (hasItems || !readCacheSafe_(CACHE_KEYS.APP_CFG)) {
-        writeCache(CACHE_KEYS.APP_CFG, cfg);
+      const saved = readStorageJson_(sessionStorage, CASHIER_SESSION_KEY, null) ||
+                    readStorageJson_(localStorage, CASHIER_SESSION_KEY, null);
+      if (saved && saved.name) {
+        currentCashier = saved;
+        updateCashierBadge();
+        return saved;
       }
-    }
-    if (typeof applyAppConfig === 'function') {
-      applyAppConfig(cfg);
-    }
-    setBgBadge('saved', 'All Devices Synced ✓');
-  } catch (e) {
-    setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Sync error'));
-  }
-}
-
-function readCacheSafe_(key) {
-  try {
-    if (typeof readCache === 'function') return readCache(key);
-  } catch (_) {}
-  return null;
-}
-  function toggleBranchLock() {
-    setBgBadge('saved', 'Inventory Branch is locked to BLVD (POS: BLVD.1 & BLVD.2)');
-  }
-
-  function populateCashierDropdown() {
-    const selEl = document.getElementById('loginCashierSelect');
-    if (!selEl) return;
-    const list = getEffectiveCashierList();
-    selEl.innerHTML = list.map(function(c) {
-      const cName = String((c && c.name) || '').trim();
-      const cRole = String((c && c.role) || 'Cashier').trim();
-      return '<option value="' + escapeHtml(cName) + '" data-role="' + escapeHtml(cRole) + '">' +
-        escapeHtml(cName) + ' (' + escapeHtml(cRole) + ')' +
-        '</option>';
-    }).join('');
+    } catch (_) {}
+    return null;
   }
 
   function updateCashierBadge() {
@@ -2266,9 +1830,35 @@ function readCacheSafe_(key) {
 
   function logoutCashier() {
     currentCashier = null;
-    try { sessionStorage.removeItem('hazzat_pos_cashier'); } catch (e) {}
+    clearCashierSession();
     updateCashierBadge();
     openCashierLoginModal();
+  }
+
+  function getEffectiveCashierList() {
+    const cleaned = (Array.isArray(cashierList) ? cashierList : []).filter(function(u) {
+      return u && String(u.name || '').trim() !== '';
+    });
+    return cleaned.length > 0 ? cleaned : POS_STAFF_USERS;
+  }
+
+  function populateCashierDropdown() {
+    const selEl = document.getElementById('loginCashierSelect');
+    if (!selEl) return;
+    const list = getEffectiveCashierList();
+    const prevVal = selEl.value;
+    selEl.innerHTML = list.map(function(c) {
+      const cName = String((c && c.name) || '').trim();
+      const cRole = String((c && c.role) || 'Cashier').trim();
+      return '<option value="' + escapeHtml(cName) + '" data-role="' + escapeHtml(cRole) + '">' +
+        escapeHtml(cName) + ' (' + escapeHtml(cRole) + ')' +
+        '</option>';
+    }).join('');
+    if (prevVal) {
+      for (let i = 0; i < selEl.options.length; i++) {
+        if (selEl.options[i].value === prevVal) { selEl.selectedIndex = i; break; }
+      }
+    }
   }
 
   function openCashierLoginModal() {
@@ -2293,10 +1883,11 @@ function readCacheSafe_(key) {
         pin: pinEl ? pinEl.value : ''
       });
       currentCashier = { id: res.id, name: res.name, role: res.role };
-      try { sessionStorage.setItem('hazzat_pos_cashier', JSON.stringify(currentCashier)); } catch (e) {}
+      persistCashierSession(currentCashier);
       updateCashierBadge();
       closeModal('cashierLoginModal');
-      if (typeof refreshActiveShift === 'function') refreshActiveShift();
+      enforceShiftOrCashierBranchLock();
+      if (typeof refreshActiveShift === 'function') await refreshActiveShift();
     } catch (err) {
       if (st) {
         st.style.color = '#dc2626';
@@ -2304,7 +1895,8 @@ function readCacheSafe_(key) {
       }
     }
   }
-function openCashierManagerModal() {
+
+  function openCashierManagerModal() {
     setElValue('mgrCashierName', '');
     setElValue('mgrCashierPin', '');
     setElValue('mgrAdminPin', '');
@@ -2331,7 +1923,7 @@ function openCashierManagerModal() {
         adminPin: adminPinEl ? adminPinEl.value : ''
       });
       cashierList = updatedList || [];
-      if (typeof populateCashierDropdown === 'function') populateCashierDropdown();
+      populateCashierDropdown();
       if (st) {
         st.style.color = '#16a34a';
         st.innerText = '✅ Cashier updated!';
@@ -2344,6 +1936,211 @@ function openCashierManagerModal() {
     }
   }
 
+  function enforceShiftOrCashierBranchLock() {
+    restoreCashierSessionSafe();
+
+    const branchSel = document.getElementById("posBranch");
+    if (!branchSel) return;
+
+    const shiftBranch = (activeShift && activeShift.isOpen && activeShift.branch)
+      ? String(activeShift.branch).trim().toUpperCase()
+      : "";
+
+    const cashierName = (currentCashier && (currentCashier.name || currentCashier.cashierName)) || "";
+    const mappedCashierBranch = String(getDefaultBranchForCashier(cashierName) || "").trim().toUpperCase();
+
+    const targetBranch = (shiftBranch === "BLVD.1" || shiftBranch === "BLVD.2")
+      ? shiftBranch
+      : ((mappedCashierBranch === "BLVD.1" || mappedCashierBranch === "BLVD.2") ? mappedCashierBranch : "");
+
+    if (!targetBranch) return;
+
+    let hasOpt = false;
+    for (let i = 0; i < branchSel.options.length; i++) {
+      if (String(branchSel.options[i].value || "").trim().toUpperCase() === targetBranch) {
+        hasOpt = true;
+        break;
+      }
+    }
+    if (!hasOpt) {
+      const opt = document.createElement("option");
+      opt.value = targetBranch;
+      opt.text = targetBranch;
+      branchSel.appendChild(opt);
+    }
+
+    posLockedBranch = targetBranch;
+
+    const currentVal = String(branchSel.value || "").trim().toUpperCase();
+    if (currentVal !== targetBranch) {
+      branchSel.value = targetBranch;
+      clearCartForBranchSwitch(targetBranch);
+      renderCart();
+    }
+    branchSel.disabled = true;
+  }
+
+  /* ------------------------- MENU CACHE ------------------------- */
+  function normalizeMenuCacheRecord_(record) {
+    if (!record || typeof record !== 'object') return null;
+    if (!Array.isArray(record.items) || record.items.length === 0) return null;
+    return {
+      savedAt: Number(record.savedAt) || 0,
+      branch: String(record.branch || '').trim(),
+      categories: Array.isArray(record.categories) ? record.categories : [],
+      items: record.items
+    };
+  }
+
+  function getMenuCacheKey_(branch, fallbackBranch) {
+    const b = String(branch || fallbackBranch || INVENTORY_BRANCH || 'DEFAULT').trim().toUpperCase();
+    return POS_MENU_CACHE_PREFIX + b;
+  }
+
+  function loadCachedMenuState_(branch, fallbackBranch) {
+    const key = getMenuCacheKey_(branch, fallbackBranch);
+    const localRec = normalizeMenuCacheRecord_(readStorageJson_(localStorage, key, null));
+    if (localRec) return localRec;
+    return normalizeMenuCacheRecord_(readStorageJson_(sessionStorage, key, null));
+  }
+
+  function saveCachedMenuState_(branch, payload) {
+    if (!payload || !Array.isArray(payload.items) || payload.items.length === 0) return;
+    const key = getMenuCacheKey_(branch, urlBranchParam);
+    const record = {
+      savedAt: Date.now(),
+      branch: branch || '',
+      categories: Array.isArray(payload.categories) ? payload.categories : [],
+      items: payload.items
+    };
+    writeStorageJson_(localStorage, key, record);
+    writeStorageJson_(sessionStorage, key, record);
+  }
+
+  /* ------------------------- PENDING QUEUE ------------------------- */
+  function loadPendingQueue() {
+    try {
+      const raw = localStorage.getItem(PENDING_QUEUE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function savePendingQueue(q) {
+    try { localStorage.setItem(PENDING_QUEUE_KEY, JSON.stringify(q || [])); } catch (e) {}
+  }
+
+  function enqueuePendingAction(action, payload, metaLabel) {
+    const q = loadPendingQueue();
+    const safePayload = (payload && typeof payload === 'object') ? payload : {};
+    const cashierName = String((currentCashier && (currentCashier.name || currentCashier.cashierName)) || '').trim();
+    const branchName = String(safePayload.branch || posLockedBranch || getActivePosBranch() || '').trim();
+
+    q.push({
+      id: 'Q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      action: action,
+      payload: Object.assign({}, safePayload, {
+        cashierName: cashierName || safePayload.cashierName || '',
+        branch: branchName || safePayload.branch || ''
+      }),
+      cashierName: cashierName,
+      branch: branchName,
+      label: metaLabel || action,
+      createdAt: new Date().toISOString()
+    });
+    savePendingQueue(q);
+    renderPendingQueueBanner();
+  }
+
+  function renderPendingQueueBanner() {
+    const q = loadPendingQueue();
+    let bar = document.getElementById('pendingQueueBar');
+    if (!q.length) {
+      if (bar) bar.remove();
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'pendingQueueBar';
+      bar.style.cssText = 'position:fixed; bottom:12px; left:12px; z-index:9999; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:10px; padding:8px 12px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:10px; box-shadow:0 4px 12px rgba(0,0,0,0.12);';
+      document.body.appendChild(bar);
+    }
+    bar.innerHTML = '<span>⏳ Pending sync: ' + escapeHtml(String(q.length)) + '</span>' +
+      '<button type="button" class="pill-btn btn-outline" style="padding:4px 8px; font-size:11px;" onclick="flushPendingQueue()">Retry</button>';
+  }
+
+  async function flushPendingQueue() {
+    const q = loadPendingQueue();
+    if (!q.length) { renderPendingQueueBanner(); return; }
+    setBgBadge('saving', '⏳ Syncing pending...');
+    const remaining = [];
+    for (let i = 0; i < q.length; i++) {
+      const item = q[i];
+      try {
+        await callGasApiWithRetry(item.action, item.payload || {}, 1);
+      } catch (e) {
+        remaining.push(item);
+      }
+    }
+    savePendingQueue(remaining);
+    renderPendingQueueBanner();
+    if (remaining.length) {
+      setBgBadge('error', '⚠️ ' + remaining.length + ' pending failed');
+    } else {
+      clearSalesReportCaches();
+      setBgBadge('saved', 'Pending Synced ✓');
+      const reportsView = document.getElementById('viewReports');
+      if (reportsView && reportsView.classList.contains('active')) loadSalesReport(true);
+    }
+  }
+
+  /* ------------------------- LOGO ------------------------- */
+  function applySavedTopbarLogo() {
+    const logoImg = document.getElementById('hcBrandLogo');
+    const monoEl = document.getElementById('hcFallbackMonogram');
+    let saved = '';
+    try { saved = localStorage.getItem(HC_TOPBAR_LOGO_KEY) || ''; } catch (e) {}
+    const targetSrc = (saved && isValidImageSrc(saved)) ? saved : DEFAULT_REPO_LOGO;
+    if (logoImg) {
+      logoImg.src = targetSrc;
+      logoImg.style.display = 'block';
+      if (monoEl) monoEl.style.display = 'none';
+    }
+  }
+
+  function handleTopbarLogoUpload(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      const dataUrl = String(ev.target.result || '');
+      if (isValidImageSrc(dataUrl)) {
+        try { localStorage.setItem(HC_TOPBAR_LOGO_KEY, dataUrl); } catch (e) {}
+        applySavedTopbarLogo();
+        setBgBadge('saved', 'Logo Updated ✓');
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  /* ------------------------- VIEW SWITCH ------------------------- */
+  function switchView(v) {
+    const map = {
+      pos: ['viewPos', 'navPos'],
+      reports: ['viewReports', 'navReports'],
+      menuAdmin: ['viewMenuAdmin', 'navMenuAdmin'],
+      entry: ['viewEntry', 'navEntry'],
+      dash: ['viewDash', 'navDash']
+    };
+    Object.keys(map).forEach(function(k) {
+      toggleElClass(map[k][0], 'active', k === v);
+      toggleElClass(map[k][1], 'active', k === v);
+    });
+    if (v === 'dash') loadDashboard(false);
+    if (v === 'reports') loadSalesReport(false);
+    if (v === 'menuAdmin') renderAdminMenuTable();
+  }
+  /* ------------------------- SHIFT ------------------------- */
   async function refreshActiveShift() {
     const br = getActivePosBranch();
     try {
@@ -2487,6 +2284,7 @@ function openCashierManagerModal() {
     const br = (shiftSnapshot && shiftSnapshot.branch) || getActivePosBranch();
     const brNow = new Date();
     const shiftDate = getLocalDateIso(brNow);
+    const todayIso = getLocalDateIso();
     let ordersList = [];
     try {
       const rep = await callGasApi('getPosSalesReport', { date: shiftDate, branch: br });
@@ -2512,11 +2310,7 @@ function openCashierManagerModal() {
         const oTime = orderTimeToDate(o);
         if (oTime && oTime.getTime() < openedThreshold) return;
       }
-      const stLower = String(o.status || '').trim().toLowerCase();
-      const isRet = (typeof isReturnedStatus === 'function')
-        ? isReturnedStatus(o.status)
-        : (stLower === 'returned' || stLower.includes('return') || stLower.includes('refund') || stLower.includes('void') || stLower.includes('cancel'));
-      if (isRet) {
+      if (isReturnedStatus(o.status)) {
         returnedOrders += 1;
         return;
       }
@@ -2585,6 +2379,7 @@ function openCashierManagerModal() {
     const expectedCash = z.expectedCash !== undefined ? (Number(z.expectedCash) || 0) : Number((openingCash + cashSales).toFixed(2));
     const closingCash = Number(z.closingCash || 0) || 0;
     const cashDiff = z.cashDiff !== undefined ? (Number(z.cashDiff) || 0) : Number((closingCash - expectedCash).toFixed(2));
+    const todayIso = getLocalDateIso();
 
     return [
       String(z.shiftId || ('SHF-' + todayIso)),
@@ -2655,7 +2450,7 @@ function openCashierManagerModal() {
     const itemsHtml = itemsList.length
       ? '<div class="z-hr"></div><div style="font-weight:800; margin-bottom:4px;">Items Sold Summary</div>' +
         itemsList.map(function(it) {
-          const ar = (typeof getItemArabicName === 'function') ? getItemArabicName('', it.name, '') : '';
+          const ar = getItemArabicName('', it.name, '');
           const revVal = Number(it.revenue || 0);
           return '<div class="z-tot-row"><span>' + escapeHtml(it.name) + (ar ? ' <span style="font-family:\'Noto Naskh Arabic\',sans-serif;">(' + escapeHtml(ar) + ')</span>' : '') + '</span><b>× ' + escapeHtml(it.qty) + (revVal > 0 ? ' (' + revVal.toFixed(2) + ')' : '') + '</b></div>';
         }).join('')
@@ -2675,7 +2470,7 @@ function openCashierManagerModal() {
       '<div class="z-meta-row"><span>Cashier:</span><b>' + escapeHtml(z.cashier || '-') + '</b></div>' +
       '<div class="z-meta-row"><span>Opened / Closed:</span><b>' + escapeHtml(z.openedAt || '-') + ' / ' + escapeHtml(z.closedAt || new Date().toLocaleTimeString()) + '</b></div>' +
       '<div class="z-hr"></div>' +
-      '<div class="z-tot-row"><span>Total Orders / Returned:</span><b>' + (z.completedOrders ?? '-') + ' / ' + (z.returnedOrders ?? 0) + '</b></div>' +
+      '<div class="z-tot-row"><span>Total Orders / Returned:</span><b>' + (z.completedOrders == null ? '-' : z.completedOrders) + ' / ' + (z.returnedOrders == null ? 0 : z.returnedOrders) + '</b></div>' +
       '<div class="z-tot-row"><span>Opening Cash:</span><span>' + Number(z.openingCash || 0).toFixed(2) + ' SAR</span></div>' +
       '<div class="z-tot-row"><span>Cash Sales:</span><span>' + Number(z.cashSales || 0).toFixed(2) + ' SAR</span></div>' +
       '<div class="z-tot-row"><span>Card (Mada) Sales:</span><span>' + Number(z.cardSales || 0).toFixed(2) + ' SAR</span></div>' +
@@ -2690,7 +2485,7 @@ function openCashierManagerModal() {
   }
 
   function clearCartForBranchSwitch(newBranch) {
-    if (typeof cart === 'undefined' || !Array.isArray(cart) || !cart.length) return;
+    if (!Array.isArray(cart) || !cart.length) return;
     clearCart();
     const st = document.getElementById('posStatus');
     if (st) {
@@ -2704,6 +2499,7 @@ function openCashierManagerModal() {
     refreshActiveShift();
   }
 
+  /* ------------------------- MENU NORMALIZATION ------------------------- */
   function getCategoryIcon(cat) {
     const c = (cat || '').toLowerCase();
     if (c.indexOf('chapati') !== -1) return '🫓';
@@ -2718,15 +2514,11 @@ function openCashierManagerModal() {
     const itemId = String(it.id || it.itemId || ('ITM-' + (index + 1))).trim();
     const itemName = String(it.name || it.itemName || it.menuItem || '').trim();
     const explicitAr = it.nameAr || it.arabicName || it.name_ar || it.arName || '';
-    const resolvedAr = (typeof getItemArabicName === 'function')
-      ? getItemArabicName(itemId, itemName, explicitAr)
-      : explicitAr;
+    const resolvedAr = getItemArabicName(itemId, itemName, explicitAr);
     const itemCat = String(it.category || it.cat || 'Other').trim();
     const itemPrice = Number(it.price !== undefined ? it.price : (it.priceSar || 0)) || 0;
     const rawImg = String(it.image || it.imageUrl || it.photo || it.img || '').trim();
-    const resolvedImg = (typeof getItemImageUrl === 'function')
-      ? getItemImageUrl(itemId, itemName, rawImg)
-      : rawImg;
+    const resolvedImg = getItemImageUrl(itemId, itemName, rawImg);
 
     return {
       id: itemId,
@@ -2789,7 +2581,8 @@ function openCashierManagerModal() {
     'chapati cream & honey': 'https://drive.google.com/thumbnail?id=1EoYAkIBKWjuzoemmzr2nCQtb6qCwRqx9&sz=w600',
     'orange juice': 'https://drive.google.com/thumbnail?id=1QISRcX9KSoDFtyCmfxJEHuCWhwmrxk_0&sz=w600'
   };
-function normalizeMenuMatchKey(rawName) {
+
+  function normalizeMenuMatchKey(rawName) {
     return String(rawName || '')
       .toLowerCase()
       .replace(/&/g, ' and ')
@@ -2826,21 +2619,17 @@ function normalizeMenuMatchKey(rawName) {
   }
 
   function getNormalizedMenuItems() {
-  const cfg = (typeof posConfig !== 'undefined' && posConfig) ? posConfig : null;
-  const rawList = (cfg && Array.isArray(cfg.items)) ? cfg.items : [];
-  return rawList.map(function(item, idx) {
-    const normalized = normalizeMenuItem(item, idx);
-    if (normalized) {
-      const mappedImg = (typeof resolveItemImageUrl === 'function')
-        ? resolveItemImageUrl(normalized)
-        : '';
-      if (mappedImg) {
-        normalized.image = mappedImg;
+    const rawList = (posConfig && Array.isArray(posConfig.items)) ? posConfig.items : [];
+    return rawList.map(function(item, idx) {
+      const normalized = normalizeMenuItem(item, idx);
+      if (normalized) {
+        const mappedImg = resolveItemImageUrl(normalized);
+        if (mappedImg) normalized.image = mappedImg;
       }
-    }
-    return normalized;
-  }).filter(Boolean);
-}
+      return normalized;
+    }).filter(Boolean);
+  }
+
   function getUniqueCategories(itemsList) {
     const seen = {};
     const cats = [];
@@ -2869,56 +2658,37 @@ function normalizeMenuMatchKey(rawName) {
     return cats;
   }
 
-  function escapeJsSingleQuote_(val) {
-    return String(val == null ? '' : val)
-      .replace(/\\/g, '\\\\')
-      .replace(/'/g, "\\'")
-      .replace(/\r/g, '\\r')
-      .replace(/\n/g, '\\n');
-  }
-
+  /* ------------------------- POS UI ------------------------- */
   function initPosUI() {
-  const hasItemsNow = (typeof posConfig !== 'undefined' && posConfig && Array.isArray(posConfig.items) && posConfig.items.length > 0);
-  if (!hasItemsNow && typeof CACHE_KEYS !== 'undefined' && CACHE_KEYS.APP_CFG && typeof readCache === 'function') {
-    let cachedCfg = null;
-    try {
-      cachedCfg = readCache(CACHE_KEYS.APP_CFG);
-    } catch (_) {
-      cachedCfg = null;
-    }
-
-    if (cachedCfg && cachedCfg.ok !== false && Array.isArray(cachedCfg.items) && cachedCfg.items.length > 0) {
-      if (typeof applyAppConfig === 'function') {
+    const hasItemsNow = posConfig && Array.isArray(posConfig.items) && posConfig.items.length > 0;
+    if (!hasItemsNow) {
+      const cachedCfg = readCache(CACHE_KEYS.APP_CFG);
+      const hasCacheItems = cachedCfg && cachedCfg.ok !== false &&
+        ((Array.isArray(cachedCfg.items) && cachedCfg.items.length > 0) ||
+         (cachedCfg.posConfig && Array.isArray(cachedCfg.posConfig.items) && cachedCfg.posConfig.items.length > 0));
+      if (hasCacheItems) {
         applyAppConfig(cachedCfg);
-      } else if (typeof posConfig !== 'undefined' && posConfig) {
-        posConfig.items = cachedCfg.items;
-        if (Array.isArray(cachedCfg.categories)) {
-          posConfig.categories = cachedCfg.categories;
-        }
+        if (posConfig && Array.isArray(posConfig.items) && posConfig.items.length > 0) return;
       }
     }
+
+    const normalizedItems = getNormalizedMenuItems();
+    const cats = ['ALL'].concat(getUniqueCategories(normalizedItems));
+    const currentCat = String(activePosCategory || 'ALL');
+    const catListEl = document.getElementById('posCategoryList');
+    if (catListEl) {
+      catListEl.innerHTML = cats.map(function(c) {
+        const icon = getCategoryIcon(c);
+        const label = c === 'ALL' ? '📋 All Menu' : icon + ' ' + c;
+        const active = currentCat.toLowerCase() === String(c).toLowerCase() ? 'active' : '';
+        const safeArg = escapeHtml(escapeJsSingleQuote_(c));
+        return '<button type="button" class="cat-tile ' + active + '" onclick="selectPosCategory(\'' + safeArg + '\')">' + escapeHtml(label) + '</button>';
+      }).join('');
+    }
+    renderPosMenu();
+    renderCart();
   }
 
-  const normalizedItems = (typeof getNormalizedMenuItems === 'function')
-    ? getNormalizedMenuItems()
-    : [];
-  const cats = ['ALL'].concat(
-    (typeof getUniqueCategories === 'function') ? getUniqueCategories(normalizedItems) : []
-  );
-  const currentCat = String((typeof activePosCategory !== 'undefined' && activePosCategory) || 'ALL');
-  const catListEl = document.getElementById('posCategoryList');
-  if (catListEl) {
-    catListEl.innerHTML = cats.map(function(c) {
-      const icon = (typeof getCategoryIcon === 'function') ? getCategoryIcon(c) : '🍽️';
-      const label = c === 'ALL' ? '📋 All Menu' : icon + ' ' + c;
-      const active = currentCat.toLowerCase() === String(c).toLowerCase() ? 'active' : '';
-      const safeArg = escapeHtml(escapeJsSingleQuote_(c));
-      return '<button type="button" class="cat-tile ' + active + '" onclick="selectPosCategory(\'' + safeArg + '\')">' + escapeHtml(label) + '</button>';
-    }).join('');
-  }
-  renderPosMenu();
-  renderCart();
-}
   function selectPosCategory(cat) {
     activePosCategory = cat || 'ALL';
     initPosUI();
@@ -2939,11 +2709,8 @@ function normalizeMenuMatchKey(rawName) {
 
   function getCategoryCardImage(catName, items) {
     const target = String(catName || '').trim().toLowerCase();
-    const directMapImg = (typeof getItemImageUrl === 'function')
-      ? getItemImageUrl('cat:' + target, catName, '')
-      : '';
+    const directMapImg = getItemImageUrl('cat:' + target, catName, '');
     if (directMapImg) return directMapImg;
-
     const matchedItem = (items || []).find(function(it) {
       return String((it && it.category) || '').trim().toLowerCase() === target && it.image;
     });
@@ -2961,10 +2728,8 @@ function normalizeMenuMatchKey(rawName) {
     const gridEl = document.getElementById('posMenuGrid');
     if (!gridEl) return;
 
-    const items = (typeof getNormalizedMenuItems === 'function')
-      ? getNormalizedMenuItems()
-      : [];
-    const catVal = String((typeof activePosCategory !== 'undefined' && activePosCategory) || '').trim();
+    const items = getNormalizedMenuItems();
+    const catVal = String(activePosCategory || '').trim();
     const hasSelectedCategory = catVal && catVal.toUpperCase() !== 'ALL' && catVal.toUpperCase() !== 'ALL MENU';
 
     if (!hasSelectedCategory && !q) {
@@ -3021,9 +2786,7 @@ function normalizeMenuMatchKey(rawName) {
         '</div>'
       : '';
 
-    const activeCartIds = (typeof cart !== 'undefined' && Array.isArray(cart))
-      ? cart.map(function(c) { return String(c.id); })
-      : [];
+    const activeCartIds = (Array.isArray(cart) ? cart : []).map(function(c) { return String(c.id); });
 
     const cardsHtml = list.length ? list.map(function(item) {
       const fallbackIcon = getCategoryIcon(item.category);
@@ -3048,7 +2811,7 @@ function normalizeMenuMatchKey(rawName) {
 
     gridEl.innerHTML = backBtnHtml + cardsHtml;
   }
-
+  /* ------------------------- CART ------------------------- */
   function setOrderType(type) {
     const cleanType = String(type || 'Takeaway').trim();
     orderType = cleanType;
@@ -3059,11 +2822,8 @@ function normalizeMenuMatchKey(rawName) {
   }
 
   function addToCart(itemId) {
-    const items = (typeof getNormalizedMenuItems === 'function')
-      ? getNormalizedMenuItems()
-      : [];
-    const menuItem = items.find(function(i) { return String(i.id) === String(itemId); });
-    if (!menuItem || typeof cart === 'undefined' || !Array.isArray(cart)) return;
+    const menuItem = getNormalizedMenuItems().find(function(i) { return String(i.id) === String(itemId); });
+    if (!menuItem) return;
     const found = cart.find(function(c) { return String(c.id) === String(itemId); });
     if (found) {
       found.qty += 1;
@@ -3085,7 +2845,6 @@ function normalizeMenuMatchKey(rawName) {
   }
 
   function updateCartQty(itemId, delta) {
-    if (typeof cart === 'undefined' || !Array.isArray(cart)) return;
     const idx = cart.findIndex(function(c) { return String(c.id) === String(itemId); });
     if (idx === -1) return;
     cart[idx].qty += delta;
@@ -3094,7 +2853,6 @@ function normalizeMenuMatchKey(rawName) {
   }
 
   function removeCartItem(itemId) {
-    if (typeof cart === 'undefined' || !Array.isArray(cart)) return;
     cart = cart.filter(function(c) { return String(c.id) !== String(itemId); });
     renderCart();
   }
@@ -3121,7 +2879,7 @@ function normalizeMenuMatchKey(rawName) {
   }
 
   function calculateInclusiveVatBreakdown(totalInclusive) {
-    const vatRate = (typeof VAT_RATE !== 'undefined' && isFinite(Number(VAT_RATE))) ? Number(VAT_RATE) : 0.15;
+    const vatRate = isFinite(Number(VAT_RATE)) ? Number(VAT_RATE) : 0.15;
     const total = Number(Math.max(0, Number(totalInclusive) || 0).toFixed(2));
     const taxable = Number((total / (1 + vatRate)).toFixed(2));
     const vat = Number((total - taxable).toFixed(2));
@@ -3160,33 +2918,6 @@ function normalizeMenuMatchKey(rawName) {
     setElValue('splitCardPreview', Math.max(0, totals.grandTotal - cashVal).toFixed(2));
   }
 
-  function getCartCupPreviewList() {
-    const noteEl = document.getElementById('customerNotesInput');
-    const customerNote = (noteEl ? noteEl.value : '').trim();
-    const cupMap = {};
-
-    (cart || []).forEach(function(item) {
-      const cups = typeof resolveOrderCupDeductions === 'function'
-        ? resolveOrderCupDeductions(item, { customerNote: customerNote, orderType: orderType })
-        : [];
-      cups.forEach(function(cup) {
-        const cleanName = String((cup && cup.productName) || '').trim();
-        if (!cleanName) return;
-        const key = cleanName.toLowerCase();
-        if (!cupMap[key]) {
-          cupMap[key] = {
-            productName: cleanName,
-            deductQty: 0,
-            unit: (cup && cup.unit) || 'Pcs'
-          };
-        }
-        cupMap[key].deductQty = Number((cupMap[key].deductQty + Number(cup.deductQty || 0)).toFixed(4));
-      });
-    });
-
-    return Object.keys(cupMap).map(function(k) { return cupMap[k]; });
-  }
-
   function renderCart() {
     const listEl = document.getElementById('cartItems');
     const totals = calculateTotals();
@@ -3217,7 +2948,6 @@ function normalizeMenuMatchKey(rawName) {
             '<button type="button" class="q-btn" onclick="updateCartQty(\'' + safeIdArg + '\', 1)">+</button>' +
             '<button type="button" class="rm-btn" onclick="removeCartItem(\'' + safeIdArg + '\')">✕</button></div></div>';
         }).join('');
-
         listEl.innerHTML = itemsHtml;
       }
     }
@@ -3238,49 +2968,29 @@ function normalizeMenuMatchKey(rawName) {
     if (discNoteEl) {
       const showDiscNote = hasOrder && (discVal > 0 || Number(totals.discount || 0) > 0);
       discNoteEl.style.display = showDiscNote ? 'block' : 'none';
-      if (!showDiscNote && !hasOrder) {
-        discNoteEl.value = '';
-      }
+      if (!showDiscNote && !hasOrder) discNoteEl.value = '';
     }
 
-    const subEl = document.getElementById('subTotalText');
-    const discEl = document.getElementById('discText');
-    const vatEl = document.getElementById('vatPreviewText');
-    const grandEl = document.getElementById('grandTotalText');
-    if (subEl) subEl.innerText = totals.subtotal.toFixed(2) + ' SAR';
-    if (discEl) discEl.innerText = '- ' + totals.discount.toFixed(2) + ' SAR';
-    if (vatEl) vatEl.innerText = totals.vatAmount.toFixed(2) + ' SAR';
-    if (grandEl) grandEl.innerText = totals.grandTotal.toFixed(2) + ' SAR';
+    setElText('subTotalText', totals.subtotal.toFixed(2) + ' SAR');
+    setElText('discText', '- ' + totals.discount.toFixed(2) + ' SAR');
+    setElText('vatPreviewText', totals.vatAmount.toFixed(2) + ' SAR');
+    setElText('grandTotalText', totals.grandTotal.toFixed(2) + ' SAR');
     updateSplitPreview();
 
     const cartFooterEl = document.querySelector('.pos-right-cart .cart-footer');
-    if (cartFooterEl) {
-      cartFooterEl.style.display = hasOrder ? '' : 'none';
-    }
+    if (cartFooterEl) cartFooterEl.style.display = hasOrder ? '' : 'none';
 
     const payRowEl = document.querySelector('.action-pay-row');
-    const payOnlyBtn = document.querySelector('.btn-pay-only');
-    const payPrintBtn = document.querySelector('.btn-pay-print');
     if (payRowEl) payRowEl.style.display = hasOrder ? '' : 'none';
-    if (payOnlyBtn) payOnlyBtn.style.display = hasOrder ? '' : 'none';
-    if (payPrintBtn) payPrintBtn.style.display = hasOrder ? '' : 'none';
-    if (typeof syncCupSideToolbar === 'function') syncCupSideToolbar();
+
+    syncCupSideToolbar();
   }
 
-  function quickSelectCupNote(cupLabel) {
-    const noteEl = document.getElementById('customerNotesInput');
-    if (!noteEl) return;
-    const current = (noteEl.value || '').trim();
-    const cleaned = current.replace(/\b(no\s+)?(glass(\s+cup)?|bokor(\s+cup)?|paper(\s+cup)?)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
-    noteEl.value = cleaned ? (cleaned + ' • ' + cupLabel) : cupLabel;
-    renderCart();
-  }
-
+  /* ------------------------- CUP TOOLBAR ------------------------- */
   let cupToolbarDismissedForCart = false;
 
   function hasKarakOrTeaInCart() {
-    const items = (typeof cart !== 'undefined' && Array.isArray(cart)) ? cart : [];
-    return items.some(function(entry) {
+    return (Array.isArray(cart) ? cart : []).some(function(entry) {
       const n = String((entry && entry.name) || '').toLowerCase();
       return n.indexOf('karak') !== -1 || n.indexOf('tea') !== -1;
     });
@@ -3289,12 +2999,8 @@ function normalizeMenuMatchKey(rawName) {
   function getSelectedCupModeFromNote() {
     const noteEl = document.getElementById('customerNotesInput');
     const txt = String((noteEl ? noteEl.value : '') || '').toLowerCase();
-    if (!/\bno\s+glass\b|\bwithout\s+glass\b/.test(txt) && /\bglass\b/.test(txt)) {
-      return 'glass';
-    }
-    if (!/\bno\s+bokor\b|\bwithout\s+bokor\b/.test(txt) && /\bbokor\b/.test(txt)) {
-      return 'bokor';
-    }
+    if (!/\bno\s+glass\b|\bwithout\s+glass\b/.test(txt) && /\bglass\b/.test(txt)) return 'glass';
+    if (!/\bno\s+bokor\b|\bwithout\s+bokor\b/.test(txt) && /\bbokor\b/.test(txt)) return 'bokor';
     return 'paper';
   }
 
@@ -3302,9 +3008,8 @@ function normalizeMenuMatchKey(rawName) {
     const bar = document.getElementById('cupSideToolbar');
     if (!bar) return;
 
-    const hasDrink = (typeof hasKarakOrTeaInCart === 'function') ? hasKarakOrTeaInCart() : false;
-    if (!hasDrink) {
-      if (typeof cupToolbarDismissedForCart !== 'undefined') cupToolbarDismissedForCart = false;
+    if (!hasKarakOrTeaInCart()) {
+      cupToolbarDismissedForCart = false;
       bar.classList.remove('active');
       return;
     }
@@ -3313,37 +3018,23 @@ function normalizeMenuMatchKey(rawName) {
     const btnPaper = document.getElementById('cupBtnPaper');
     const btnGlass = document.getElementById('cupBtnGlass');
     const btnBokor = document.getElementById('cupBtnBokor');
+    if (btnPaper) btnPaper.className = 'cup-side-btn' + (activeMode === 'paper' ? ' selected-paper' : '');
+    if (btnGlass) btnGlass.className = 'cup-side-btn' + (activeMode === 'glass' ? ' selected-glass' : '');
+    if (btnBokor) btnBokor.className = 'cup-side-btn' + (activeMode === 'bokor' ? ' selected-bokor' : '');
 
-    if (btnPaper) {
-      btnPaper.className = 'cup-side-btn' + (activeMode === 'paper' ? ' selected-paper' : '');
-    }
-    if (btnGlass) {
-      btnGlass.className = 'cup-side-btn' + (activeMode === 'glass' ? ' selected-glass' : '');
-    }
-    if (btnBokor) {
-      btnBokor.className = 'cup-side-btn' + (activeMode === 'bokor' ? ' selected-bokor' : '');
-    }
-
-    if (typeof cupToolbarDismissedForCart === 'undefined' || !cupToolbarDismissedForCart) {
-      bar.classList.add('active');
-    }
+    if (!cupToolbarDismissedForCart) bar.classList.add('active');
   }
 
   function dismissCupSideToolbar() {
-    if (typeof cupToolbarDismissedForCart !== 'undefined') cupToolbarDismissedForCart = true;
+    cupToolbarDismissedForCart = true;
     const bar = document.getElementById('cupSideToolbar');
     if (bar) bar.classList.remove('active');
   }
 
   function selectSideToolbarCup(mode) {
-    const labelMap = {
-      paper: 'Paper Cup',
-      glass: 'Glass Cup',
-      bokor: 'Bokor Cup'
-    };
+    const labelMap = { paper: 'Paper Cup', glass: 'Glass Cup', bokor: 'Bokor Cup' };
     const chosenLabel = labelMap[mode] || 'Paper Cup';
     const noteEl = document.getElementById('customerNotesInput');
-
     if (noteEl) {
       const current = (noteEl.value || '').trim();
       const cleaned = current
@@ -3354,14 +3045,13 @@ function normalizeMenuMatchKey(rawName) {
         .trim();
       noteEl.value = cleaned ? (cleaned + ' • ' + chosenLabel) : chosenLabel;
     }
-
-    if (typeof renderCart === 'function') renderCart();
-
-    if (typeof cupToolbarDismissedForCart !== 'undefined') cupToolbarDismissedForCart = true;
+    renderCart();
+    cupToolbarDismissedForCart = true;
     const bar = document.getElementById('cupSideToolbar');
     if (bar) bar.classList.remove('active');
   }
 
+  /* ------------------------- RECEIPT / ZATCA ------------------------- */
   function buildIsoTimestampForReceipt(dateStr, nowObj) {
     const d = nowObj || new Date();
     const pad = function(n) { return ('0' + n).slice(-2); };
@@ -3371,6 +3061,7 @@ function normalizeMenuMatchKey(rawName) {
     const abs = Math.abs(offMin);
     return ymd + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + sign + pad(Math.floor(abs / 60)) + ':' + pad(abs % 60);
   }
+
   function encodeZatcaTlvBase64(sellerName, vatNumber, timestampIso, totalWithVat, vatAmount) {
     function tlv(tag, val) {
       const bytes = new TextEncoder().encode(String(val || ''));
@@ -3418,9 +3109,7 @@ function normalizeMenuMatchKey(rawName) {
         ctx.fillStyle = '#000000';
         for (let r = 0; r < count; r++) {
           for (let c = 0; c < count; c++) {
-            if (qr.isDark(r, c)) {
-              ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
-            }
+            if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
           }
         }
         return;
@@ -3442,16 +3131,14 @@ function normalizeMenuMatchKey(rawName) {
     const area = document.getElementById('receiptPrintArea');
     if (!area || !order) return;
     const totalVal = Number(order.total || 0) || 0;
-    const vatCalc = (typeof calculateInclusiveVatBreakdown === 'function')
-      ? calculateInclusiveVatBreakdown(totalVal)
-      : { taxableAmount: Number((totalVal / 1.15).toFixed(2)), vatAmount: Number((totalVal - totalVal / 1.15).toFixed(2)) };
+    const vatCalc = calculateInclusiveVatBreakdown(totalVal);
     const taxableVal = (order.taxableAmount !== undefined && isFinite(Number(order.taxableAmount))) ? Number(order.taxableAmount) : vatCalc.taxableAmount;
     const vatVal = (order.vatAmount !== undefined && isFinite(Number(order.vatAmount))) ? Number(order.vatAmount) : vatCalc.vatAmount;
     const discVal = Number(order.discount || 0) || 0;
     const orderTypeLabel = order.orderType || 'Takeaway';
     const noteText = (order.customerNote || '').trim();
     const carText = (order.carInfo || '').trim();
-    const branchAddr = (typeof getBranchAddress === 'function') ? getBranchAddress(order.branch) : '';
+    const branchAddr = getBranchAddress(order.branch);
     const isoTs = order.isoTimestamp || new Date().toISOString();
 
     const itemsList = (order.items && order.items.length)
@@ -3464,7 +3151,7 @@ function normalizeMenuMatchKey(rawName) {
       totalProductsCount += q;
       const lineTot = Number(it.total || 0) || 0;
       const enName = String(it.name || '').trim();
-      const arName = (typeof getItemArabicName === 'function') ? getItemArabicName(it.id || '', enName, it.nameAr || '') : (it.nameAr || '');
+      const arName = getItemArabicName(it.id || '', enName, it.nameAr || '');
       return '<tr>' +
         '<td>' +
           '<span class="z-item-en">' + escapeHtml(enName) + '</span>' +
@@ -3516,9 +3203,11 @@ function normalizeMenuMatchKey(rawName) {
       vatVal.toFixed(2)
     );
     renderZatcaQrToCanvas('zatcaQrCanvas', zatcaBase64);
-    if (typeof openModal === 'function') openModal('receiptModal');
+    openModal('receiptModal');
   }
-function resolveOrderCupDeductions(item, orderContext) {
+
+  /* ------------------------- CUP DEDUCTIONS ------------------------- */
+  function resolveOrderCupDeductions(item, orderContext) {
     const qtySold = Number((item && item.qty) || 0);
     if (!qtySold || qtySold <= 0) return [];
 
@@ -3528,9 +3217,7 @@ function resolveOrderCupDeductions(item, orderContext) {
     const orderNote = String(ctx.customerNote || '').trim().toLowerCase();
     const addons = Array.isArray(item && item.addons) ? item.addons : [];
     const addonText = addons
-      .map(function(a) {
-        return typeof a === 'string' ? a : String((a && (a.name || a.title || a.label)) || '');
-      })
+      .map(function(a) { return typeof a === 'string' ? a : String((a && (a.name || a.title || a.label)) || ''); })
       .join(' ')
       .toLowerCase();
 
@@ -3539,33 +3226,21 @@ function resolveOrderCupDeductions(item, orderContext) {
 
     const hasExplicitNoGlass = /\bno\s+glass\b|\bwithout\s+glass\b|\bnot\s+glass\b/.test(combinedText);
     if (!hasExplicitNoGlass && (combinedText.indexOf('glass cup') !== -1 || /\bglass\b/.test(combinedText))) {
-      return [{
-        productName: 'Glass Cup Logo 1*48',
-        deductQty: qtySold,
-        unit: 'Pcs'
-      }];
+      return [{ productName: 'Glass Cup Logo 1*48', deductQty: qtySold, unit: 'Pcs' }];
     }
 
     const hasExplicitNoBokor = /\bno\s+bokor\b|\bwithout\s+bokor\b|\bnot\s+bokor\b/.test(combinedText);
     if (!hasExplicitNoBokor && (combinedText.indexOf('bokor cup') !== -1 || /\bbokor\b/.test(combinedText))) {
-      return [{
-        productName: 'Bokor Cup',
-        deductQty: qtySold,
-        unit: 'Pcs'
-      }];
+      return [{ productName: 'Bokor Cup', deductQty: qtySold, unit: 'Pcs' }];
     }
 
     if (isKarakOrTea) {
-      return [{
-        productName: 'Paper Cup Medium/Karak 9oz',
-        deductQty: qtySold,
-        unit: 'Pcs'
-      }];
+      return [{ productName: 'Paper Cup Medium/Karak 9oz', deductQty: qtySold, unit: 'Pcs' }];
     }
-
     return [];
   }
 
+  /* ------------------------- ORDER SUBMIT ------------------------- */
   let posOrderSubmitting = false;
 
   function setPosPayButtonsDisabled(disabled) {
@@ -3620,7 +3295,7 @@ function resolveOrderCupDeductions(item, orderContext) {
     const randCode = Math.random().toString(36).slice(2, 6).toUpperCase();
     const tempOrderId = 'ORD-' + nowObj.getFullYear().toString().slice(-2) + pad2(nowObj.getMonth() + 1) + pad2(nowObj.getDate()) + '-' + pad2(nowObj.getHours()) + pad2(nowObj.getMinutes()) + pad2(nowObj.getSeconds()) + '-' + randCode;
     const posDateEl = document.getElementById('posDate');
-    const dateVal = (posDateEl && posDateEl.value) ? posDateEl.value : todayIso;
+    const dateVal = (posDateEl && posDateEl.value) ? posDateEl.value : getLocalDateIso();
     const timeStr = nowObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
     const cupDeductionsMap = {};
@@ -3631,11 +3306,7 @@ function resolveOrderCupDeductions(item, orderContext) {
         if (!cupName) return;
         const key = cupName.toLowerCase();
         if (!cupDeductionsMap[key]) {
-          cupDeductionsMap[key] = {
-            productName: cupName,
-            deductQty: 0,
-            unit: cup.unit || 'Pcs'
-          };
+          cupDeductionsMap[key] = { productName: cupName, deductQty: 0, unit: cup.unit || 'Pcs' };
         }
         cupDeductionsMap[key].deductQty = Number((cupDeductionsMap[key].deductQty + Number(cup.deductQty || 0)).toFixed(4));
       });
@@ -3650,9 +3321,7 @@ function resolveOrderCupDeductions(item, orderContext) {
         cupDeductions: itemCups
       };
     });
-    const cupDeductions = Object.keys(cupDeductionsMap).map(function(k) {
-      return cupDeductionsMap[k];
-    });
+    const cupDeductions = Object.keys(cupDeductionsMap).map(function(k) { return cupDeductionsMap[k]; });
     const ingredientDeductions = buildOrderIngredientDeductions(snapItems, customerNote, orderType);
 
     const combinedNote = discountNote
@@ -3701,6 +3370,7 @@ function resolveOrderCupDeductions(item, orderContext) {
       splitCash: splitCash,
       shouldPrint: Boolean(shouldPrint)
     };
+
     posOrderSubmitting = true;
     setPosPayButtonsDisabled(true);
     clearCart();
@@ -3749,25 +3419,25 @@ function resolveOrderCupDeductions(item, orderContext) {
         const cleanUnit = String(ing.unit || '').trim();
         const key = cleanName.toLowerCase() + '||' + cleanUnit.toLowerCase();
         if (!map[key]) {
-          map[key] = {
-            productName: cleanName,
-            deductQty: 0,
-            unit: cleanUnit
-          };
+          map[key] = { productName: cleanName, deductQty: 0, unit: cleanUnit };
         }
         map[key].deductQty = Number((map[key].deductQty + Number(ing.deductQty || 0)).toFixed(4));
       });
     });
-    return Object.keys(map).map(function(k) {
-      return map[k];
-    });
+    return Object.keys(map).map(function(k) { return map[k]; });
   }
-
+  /* ------------------------- REPORT STATUS HELPERS ------------------------- */
   function isReturnedStatus(status) {
     const s = String(status || '').trim().toLowerCase();
+    if (s.indexOf('partial') !== -1) return false;
     return s === 'returned' || s.includes('return') || s.includes('refund') || s.includes('void') || s.includes('cancel');
   }
 
+  function isPartialReturnStatus(status) {
+    return String(status || '').trim().toLowerCase().indexOf('partial') !== -1;
+  }
+
+  /* ------------------------- SALES REPORT ------------------------- */
   function renderSalesReportData(rep) {
     const s = (rep && rep.summary) || {};
     const iRows = (rep && rep.itemSummary) || [];
@@ -3788,10 +3458,10 @@ function resolveOrderCupDeductions(item, orderContext) {
       } else calcCard += amt;
     });
 
-    setElText('kpiTotal', Number(s.totalSales ?? calcSales).toFixed(2) + ' SAR');
-    setElText('kpiCash', Number(s.cashTotal ?? calcCash).toFixed(2) + ' SAR');
-    setElText('kpiCard', Number(s.cardTotal ?? calcCard).toFixed(2) + ' SAR');
-    setElText('kpiOrders', (s.completedCount ?? calcCompleted) + ' / ' + (s.returnedCount ?? calcReturned));
+    setElText('kpiTotal', Number(s.totalSales == null ? calcSales : s.totalSales).toFixed(2) + ' SAR');
+    setElText('kpiCash', Number(s.cashTotal == null ? calcCash : s.cashTotal).toFixed(2) + ' SAR');
+    setElText('kpiCard', Number(s.cardTotal == null ? calcCard : s.cardTotal).toFixed(2) + ' SAR');
+    setElText('kpiOrders', (s.completedCount == null ? calcCompleted : s.completedCount) + ' / ' + (s.returnedCount == null ? calcReturned : s.returnedCount));
 
     let totalQty = 0, totalRev = 0;
     const itemsHtml = iRows.length ? iRows.map(function(it) {
@@ -3806,24 +3476,27 @@ function resolveOrderCupDeductions(item, orderContext) {
     setElHtml('repItemsBody', itemsHtml + totalRowHtml);
 
     setElHtml('repOrdersBody', lastReportOrders.length ? lastReportOrders.map(function(o, idx) {
-      const isRet = isReturnedStatus(o.status);
-      const statusBadge = isRet ? '<span class="badge badge-ret">Returned</span>' : '<span class="badge">' + escapeHtml(o.branch) + '</span>';
-      const safeOrderIdJs = String(o.orderId || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      const safePaymentJs = String(o.paymentMethod || 'Card (Mada)').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      const safeTotalNum = Number(o.total || 0);
-      const retBtn = isRet
+      const isFullRet = isReturnedStatus(o.status);
+      const isPartRet = !isFullRet && isPartialReturnStatus(o.status);
+
+      const statusBadge = isFullRet
+        ? '<span class="badge badge-ret">Returned</span>'
+        : (isPartRet
+            ? '<span class="badge badge-part">Partially Returned</span>'
+            : '<span class="badge">' + escapeHtml(o.branch) + '</span>');
+
+      const retBtn = isFullRet
         ? ''
-        : '<button type="button" class="pill-btn btn-danger" onclick="handleAdminOrderReturn(\'' +
-            escapeHtml(safeOrderIdJs) + '\', \'' + escapeHtml(safePaymentJs) + '\', ' + safeTotalNum +
-          ')">Return</button>';
-      const totalStyle = isRet
+        : '<button type="button" class="pill-btn btn-danger" onclick="handleAdminOrderReturn(' + idx + ')">Return</button>';
+
+      const totalStyle = isFullRet
         ? 'text-align:right; font-weight:700; color:#dc2626; text-decoration:line-through;'
         : 'text-align:right; font-weight:800;';
 
-      return '<tr' + (isRet ? ' style="opacity:0.75;"' : '') + '><td><b>' + escapeHtml(o.orderId) + '</b><br><span style="font-size:10px; color:#64748b;">' + escapeHtml(o.date) + '</span></td>' +
+      return '<tr' + (isFullRet ? ' style="opacity:0.75;"' : '') + '><td><b>' + escapeHtml(o.orderId) + '</b><br><span style="font-size:10px; color:#64748b;">' + escapeHtml(o.date) + '</span></td>' +
         '<td>' + statusBadge + '<br><span style="font-size:11px;">👤 ' + escapeHtml(o.cashier || '-') + '</span></td>' +
         '<td style="font-size:11px;">' + escapeHtml(o.itemsSummary) + '</td><td style="font-size:11px;">' + escapeHtml(o.paymentMethod) + '</td>' +
-        '<td style="' + totalStyle + '">' + safeTotalNum.toFixed(2) + ' SAR</td>' +
+        '<td style="' + totalStyle + '">' + Number(o.total || 0).toFixed(2) + ' SAR</td>' +
         '<td style="white-space:nowrap;"><button type="button" class="pill-btn btn-outline" onclick="reprintOrderByIndex(' + idx + ')">🖨️</button> ' + retBtn + '</td></tr>';
     }).join('') : '<tr><td colspan="6" style="text-align:center; color:#64748b;">No orders found</td></tr>');
   }
@@ -3843,7 +3516,7 @@ function resolveOrderCupDeductions(item, orderContext) {
       writeCache(cacheKey, rep);
       renderSalesReportData(rep);
     } catch (e) {
-      if (typeof setBgBadge === 'function') setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Report load failed'));
+      setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Report load failed'));
       if (!cached) setElHtml('repOrdersBody', '<tr><td colspan="6" style="text-align:center; color:#dc2626;">Failed to load report</td></tr>');
     }
   }
@@ -3868,7 +3541,7 @@ function resolveOrderCupDeductions(item, orderContext) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'hazzat-sales-report-' + todayIso + '.csv';
+    a.download = 'hazzat-sales-report-' + getLocalDateIso() + '.csv';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -3880,9 +3553,7 @@ function resolveOrderCupDeductions(item, orderContext) {
     if (!o) return;
     const totVal = Number(o.total || 0);
     const discVal = Number(o.discount || 0);
-    const vatCalc = typeof calculateInclusiveVatBreakdown === 'function'
-      ? calculateInclusiveVatBreakdown(totVal)
-      : { taxableAmount: Number((totVal / 1.15).toFixed(2)), vatAmount: Number((totVal - totVal / 1.15).toFixed(2)) };
+    const vatCalc = calculateInclusiveVatBreakdown(totVal);
     openOrderReceipt({
       orderId: o.orderId,
       branch: o.branch,
@@ -3903,6 +3574,293 @@ function resolveOrderCupDeductions(item, orderContext) {
     });
   }
 
+  /* ------------------------- ORDER RETURN (FULL / PARTIAL ITEM-WISE) ------------------------- */
+  let pendingReturnOrder = {
+    orderId: '',
+    originalMethod: '',
+    totalAmount: 0,
+    orderRef: null,
+    selectedMethod: 'Cash',
+    items: [],
+    itemsFallback: false,
+    selectedItems: [],
+    refundAmount: 0,
+    isFullReturn: false
+  };
+
+  function getRefundMethodInstruction(paymentMethod, totalAmount) {
+    const pm = String(paymentMethod || 'Cash').trim().toLowerCase();
+    const amt = Number(totalAmount || 0).toFixed(2);
+    if (pm.indexOf('card') !== -1 || pm.indexOf('mada') !== -1) {
+      return 'Card (Mada): Mada টার্মিনালে ' + amt + ' SAR Refund দিন (ক্যাশ ড্রয়ার থেকে ক্যাশ দেবেন না)।';
+    }
+    return 'Cash: ক্যাশ ড্রয়ার থেকে ' + amt + ' SAR Cash ফেরত দিন।';
+  }
+
+  function getReturnOrderItems(order) {
+    const rawItems = Array.isArray(order && order.items) ? order.items : [];
+    const list = [];
+    rawItems.forEach(function(it, i) {
+      if (!it) return;
+      const name = String(it.name || it.itemName || ('Item ' + (i + 1))).trim();
+      const origQty = Number(it.qty || 1) || 1;
+      const alreadyReturned = Number(it.returnedQty || it.returned || 0) || 0;
+      const availQty = Math.max(0, Number((origQty - alreadyReturned).toFixed(4)));
+      let price = Number(it.price);
+      let total = Number(it.total);
+      if (!isFinite(total)) total = isFinite(price) ? price * origQty : 0;
+      if (!isFinite(price)) price = origQty > 0 ? total / origQty : total;
+      const availTotal = origQty > 0 ? Number((total * (availQty / origQty)).toFixed(2)) : 0;
+      list.push({
+        name: name,
+        nameAr: it.nameAr || '',
+        qty: availQty,
+        origQty: origQty,
+        price: availQty > 0 ? Number((availTotal / availQty).toFixed(4)) : Number(price || 0),
+        total: availTotal
+      });
+    });
+
+    if (list.length > 0) return { items: list, fallback: false };
+
+    const fallbackTotal = Number(order && order.total || 0) || 0;
+    return {
+      items: [{
+        name: String((order && order.itemsSummary) || ('Order ' + ((order && order.orderId) || ''))).trim(),
+        nameAr: '',
+        qty: 1,
+        origQty: 1,
+        price: fallbackTotal,
+        total: fallbackTotal
+      }],
+      fallback: true
+    };
+  }
+
+  function renderReturnOrderInfo(order) {
+    const infoEl = document.getElementById('retOrderInfo');
+    if (!infoEl || !order) return;
+    const st = String(order.status || '');
+    infoEl.innerHTML =
+      '<div><b>Order ID:</b> #' + escapeHtml(order.orderId) + '</div>' +
+      '<div><b>Original Payment:</b> ' + escapeHtml(order.paymentMethod || '-') + '</div>' +
+      '<div><b>Order Total:</b> ' + Number(order.total || 0).toFixed(2) + ' SAR</div>' +
+      '<div><b>Date:</b> ' + escapeHtml(order.date || '-') + ' &nbsp; <b>Branch:</b> ' + escapeHtml(order.branch || '-') + '</div>' +
+      (st ? '<div><b>Status:</b> ' + escapeHtml(st) + '</div>' : '');
+  }
+
+  function renderReturnItemsBox(order) {
+    const box = document.getElementById('retItemsBox');
+    if (!box) return;
+    const info = getReturnOrderItems(order);
+    pendingReturnOrder.items = info.items;
+    pendingReturnOrder.itemsFallback = info.fallback;
+
+    if (!info.items.length) {
+      box.innerHTML = '<div style="color:#991b1b; font-weight:700; font-size:12px;">No returnable items found for this order.</div>';
+      return;
+    }
+
+    let html = '';
+    if (info.fallback) {
+      html += '<div style="font-size:11px; color:#b45309; font-weight:700; margin-bottom:6px;">⚠️ Item details report-এ নেই — শুধু full order return করা যাবে।</div>';
+    }
+
+    info.items.forEach(function(it, i) {
+      const disabled = info.fallback || it.qty <= 0;
+      html += '<div class="ret-item-row' + (disabled ? ' ret-item-disabled' : '') + '">' +
+        '<input type="checkbox" class="ret-item-chk" data-idx="' + i + '" ' + (disabled ? 'disabled' : 'checked') + ' onchange="updateReturnRefundSummary()">' +
+        '<div class="ret-item-name"><b>' + escapeHtml(it.name) + '</b>' +
+          (it.nameAr ? '<span class="ret-item-ar" dir="rtl">' + escapeHtml(it.nameAr) + '</span>' : '') +
+        '</div>' +
+        '<div class="ret-item-qty"><input type="number" class="ret-qty-input" data-idx="' + i + '" min="0" max="' + it.qty + '" step="any" value="' + it.qty + '" ' + (disabled ? 'disabled' : '') + ' oninput="updateReturnRefundSummary()"> <span>/ ' + it.qty + '</span></div>' +
+        '<div class="ret-item-amt">' + it.total.toFixed(2) + ' SAR</div>' +
+      '</div>';
+    });
+
+    box.innerHTML = html;
+  }
+
+  function getSelectedReturnItems() {
+    const items = pendingReturnOrder.items || [];
+    const box = document.getElementById('retItemsBox');
+    if (!box) return [];
+    const rows = box.querySelectorAll('.ret-item-row');
+    const result = [];
+    rows.forEach(function(row) {
+      const chk = row.querySelector('.ret-item-chk');
+      const qEl = row.querySelector('.ret-qty-input');
+      if (!chk || !chk.checked) return;
+      const idx = Number(chk.getAttribute('data-idx'));
+      const it = items[idx];
+      if (!it) return;
+      let q = Number(qEl ? qEl.value : 0) || 0;
+      if (q <= 0) return;
+      if (q > it.qty) q = it.qty;
+      result.push({
+        idx: idx,
+        name: it.name,
+        qty: q,
+        price: Number(Number(it.price || 0).toFixed(2)),
+        total: Number((it.price * q).toFixed(2))
+      });
+    });
+    return result;
+  }
+
+  function updateReturnRefundSummary() {
+    const items = pendingReturnOrder.items || [];
+    const selected = getSelectedReturnItems();
+    const fullItemsTotal = items.reduce(function(sum, it) {
+      return sum + (Number(it.price) || 0) * (Number(it.qty) || 0);
+    }, 0);
+    const orderTotal = Number(pendingReturnOrder.totalAmount || 0) || 0;
+    const factor = (fullItemsTotal > 0 && orderTotal > 0) ? (orderTotal / fullItemsTotal) : 1;
+
+    let raw = 0;
+    selected.forEach(function(sel) { raw += Number(sel.total || 0); });
+    let refund = Number((raw * factor).toFixed(2));
+
+    const allFull = items.length > 0 && selected.length === items.length && items.every(function(it, i) {
+      const match = selected.find(function(sel) { return sel.idx === i; });
+      return Boolean(match) && Number(match.qty) === Number(it.qty);
+    });
+    if (allFull) refund = orderTotal;
+
+    pendingReturnOrder.selectedItems = selected;
+    pendingReturnOrder.refundAmount = refund;
+    pendingReturnOrder.isFullReturn = allFull;
+
+    const amtEl = document.getElementById('retRefundAmountText');
+    if (amtEl) {
+      amtEl.innerText = refund.toFixed(2) + ' SAR' + (selected.length > 0 && !allFull ? ' (Partial)' : '');
+    }
+
+    const hintEl = document.getElementById('retMethodHint');
+    if (hintEl) {
+      hintEl.innerText = selected.length > 0
+        ? getRefundMethodInstruction(pendingReturnOrder.selectedMethod, refund)
+        : '';
+    }
+  }
+
+  function selectReturnMethod(method) {
+    pendingReturnOrder.selectedMethod = method === 'Card (Mada)' ? 'Card (Mada)' : 'Cash';
+    const btnCash = document.getElementById('retBtnCash');
+    const btnCard = document.getElementById('retBtnCard');
+    if (btnCash) btnCash.className = 'pill-btn ' + (pendingReturnOrder.selectedMethod === 'Cash' ? 'btn-green' : 'btn-outline');
+    if (btnCard) btnCard.className = 'pill-btn ' + (pendingReturnOrder.selectedMethod === 'Card (Mada)' ? 'btn-green' : 'btn-outline');
+    updateReturnRefundSummary();
+  }
+
+  function handleAdminOrderReturn(orderIdx) {
+    const order = Array.isArray(lastReportOrders) ? lastReportOrders[orderIdx] : null;
+    if (!order) return;
+    const cleanId = String(order.orderId || '').trim();
+    if (!cleanId) return;
+
+    const orig = String(order.paymentMethod || 'Card (Mada)').trim();
+    const amt = Number(order.total || 0) || 0;
+    const origLower = orig.toLowerCase();
+    const defaultChoice = (origLower.indexOf('cash') !== -1 && origLower.indexOf('split') === -1) ? 'Cash' : 'Card (Mada)';
+
+    pendingReturnOrder = {
+      orderId: cleanId,
+      originalMethod: orig,
+      totalAmount: amt,
+      orderRef: order,
+      selectedMethod: defaultChoice,
+      items: [],
+      itemsFallback: false,
+      selectedItems: [],
+      refundAmount: 0,
+      isFullReturn: false
+    };
+
+    setElValue('retAdminPinInput', '');
+    setElValue('retReasonInput', 'Customer Return');
+    setElText('retStatusMsg', '');
+
+    renderReturnOrderInfo(order);
+    renderReturnItemsBox(order);
+    selectReturnMethod(defaultChoice);
+    openModal('orderReturnModal');
+  }
+
+  async function confirmAdminOrderReturn() {
+    const pinEl = document.getElementById('retAdminPinInput');
+    const reasonEl = document.getElementById('retReasonInput');
+    const statusEl = document.getElementById('retStatusMsg');
+
+    const adminPin = pinEl ? String(pinEl.value || '').trim() : '';
+    const reason = reasonEl ? (String(reasonEl.value || '').trim() || 'Customer Return') : 'Customer Return';
+    const orderId = String(pendingReturnOrder.orderId || '').trim();
+
+    if (!orderId) {
+      if (statusEl) statusEl.textContent = 'Order ID পাওয়া যায়নি। মডাল বন্ধ করে আবার Return বাটনে চাপুন।';
+      return;
+    }
+    if (!adminPin) {
+      if (statusEl) {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = 'Admin PIN দিন।';
+      }
+      return;
+    }
+
+    updateReturnRefundSummary();
+    const selected = pendingReturnOrder.selectedItems || [];
+    if (!selected.length || Number(pendingReturnOrder.refundAmount || 0) <= 0) {
+      if (statusEl) {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = 'অন্তত ১টি item select করুন এবং সঠিক qty দিন।';
+      }
+      return;
+    }
+
+    const refundMethod = pendingReturnOrder.selectedMethod;
+    const isFull = Boolean(pendingReturnOrder.isFullReturn);
+
+    const returnItems = selected.map(function(s) {
+      return { name: s.name, qty: s.qty, price: s.price, total: s.total };
+    });
+
+    const payload = {
+      orderId: orderId,
+      adminPin: adminPin,
+      refundMethod: refundMethod,
+      returnMethod: refundMethod,
+      reason: reason,
+      returnType: isFull ? 'full' : 'partial',
+      partial: !isFull,
+      returnItems: returnItems,
+      refundAmount: Number(pendingReturnOrder.refundAmount || 0)
+    };
+
+    if (statusEl) {
+      statusEl.style.color = '#15803d';
+      statusEl.textContent = 'Processing return (' + refundMethod + ')...';
+    }
+
+    try {
+      const res = await callGasApi('processPosOrderReturn', payload);
+      pendingReturnOrder.orderId = '';
+      closeModal('orderReturnModal');
+      alert((res && res.message) || (isFull
+        ? 'সম্পূর্ণ Order #' + orderId + ' (' + refundMethod + ') Return সম্পন্ন হয়েছে।'
+        : 'আংশিক Return সম্পন্ন হয়েছে — Order #' + orderId + ' • ' + Number(payload.refundAmount).toFixed(2) + ' SAR (' + refundMethod + ')'));
+      clearSalesReportCaches();
+      restoreCashierSessionSafe();
+      updateCashierBadge();
+      loadSalesReport(true);
+    } catch (err) {
+      if (statusEl) {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = 'Return ব্যর্থ হয়েছে: ' + (err && err.message ? err.message : err);
+      }
+    }
+  }
+  /* ------------------------- MENU ADMIN ------------------------- */
   function getProductMeta(prodName) {
     const target = String(prodName || '').trim().toLowerCase();
     const found = allProducts.find(function(p) {
@@ -3995,9 +3953,7 @@ function resolveOrderCupDeductions(item, orderContext) {
     const selectedUnit = (unitSelect && unitSelect.value) || 'g';
     const meta = getProductMeta(prodName);
 
-    if (recvBadge) {
-      recvBadge.innerHTML = 'BLVD Unit: <b>' + escapeHtml(meta.branchUnit || 'Pcs') + '</b>';
-    }
+    if (recvBadge) recvBadge.innerHTML = 'BLVD Unit: <b>' + escapeHtml(meta.branchUnit || 'Pcs') + '</b>';
 
     if (prevEl) {
       if (!prodName) {
@@ -4030,7 +3986,8 @@ function resolveOrderCupDeductions(item, orderContext) {
     }
     return html;
   }
-function buildRecipeUnitOptionsHtml(selectedUnit) {
+
+  function buildRecipeUnitOptionsHtml(selectedUnit) {
     const units = [
       { val: 'g', label: 'g (Gram)' },
       { val: 'Pcs', label: 'Pcs (Pieces)' },
@@ -4059,7 +4016,6 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
         '<select class="inp rec-prod" style="margin-top:0;">' + buildProductOptionsHtml(prodVal) + '</select>' +
         '<input type="number" class="inp rec-qty" style="margin-top:0;" step="any" placeholder="Deduct Qty" value="' + (qtyVal !== undefined && qtyVal !== null && qtyVal !== '' ? escapeHtml(qtyVal) : '') + '">' +
         '<select class="inp rec-unit" style="margin-top:0;">' + buildRecipeUnitOptionsHtml(unitVal || 'g') + '</select>' +
-        // FIX: .recipe-row এর বদলে .rec-row-card
         '<button type="button" class="pill-btn btn-danger" style="padding:7px 10px;" onclick="this.closest(\'.rec-row-card\').remove()">✕</button>' +
       '</div>' +
       '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; background:#f0fdf4; padding:5px 8px; border-radius:7px;">' +
@@ -4161,6 +4117,8 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
     if (btn) btn.disabled = true;
 
     try {
+      if (!itemNameVal) throw new Error('Item name required');
+
       posConfig = await callGasApi('savePosMenuItem', {
         id: itemIdVal,
         name: itemNameVal,
@@ -4195,7 +4153,7 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
     } catch (err) {
       if (st) {
         st.style.color = '#dc2626';
-        st.innerText = '❌ ' + err.message;
+        st.innerText = '❌ ' + ((err && err.message) || err);
       }
     } finally {
       if (btn) btn.disabled = false;
@@ -4240,6 +4198,7 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
     }).join('') : '<tr><td colspan="6" style="text-align:center; color:#64748b;">No menu items found</td></tr>');
   }
 
+  /* ------------------------- INVENTORY ENTRY ------------------------- */
   function updateEntryTypes() {
     const typeEl = document.getElementById('type');
     if (!typeEl) return;
@@ -4308,84 +4267,17 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       const rows = await callGasApi('getRecentData');
       writeCache(CACHE_KEYS.RECENT_ENTRY, rows);
       renderRecentEntriesTable(rows);
-    } catch (e) {}
-  }
-
-  let isSubmittingInventory = false;
-
-  async function submitData() {
-    if (isSubmittingInventory) return;
-
-    const st = document.getElementById('status');
-    const btn = document.getElementById('saveBtn');
-    const dateVal = (document.getElementById('date') && document.getElementById('date').value) || todayIso;
-    const catVal = (document.getElementById('category') && document.getElementById('category').value) || 'Food';
-    const typeVal = (document.getElementById('type') && document.getElementById('type').value) || 'Received';
-    const prodVal = (document.getElementById('product') && document.getElementById('product').value) || '';
-    const qtyVal = Number(document.getElementById('qty') && document.getElementById('qty').value) || 0;
-    const unitVal = (document.getElementById('unit') && document.getElementById('unit').value) || 'Pcs';
-
-    if (!prodVal || qtyVal <= 0) {
-      if (st) { st.style.color = '#dc2626'; st.innerText = '⚠️ Select product and valid quantity'; }
-      return;
-    }
-
-    isSubmittingInventory = true;
-    if (btn) btn.disabled = true;
-    if (st) { st.style.color = '#15803d'; st.innerText = 'Saving entry...'; }
-
-    const payload = {
-      date: dateVal,
-      branch: INVENTORY_BRANCH,
-      category: catVal,
-      type: typeVal,
-      product: prodVal,
-      qty: qtyVal,
-      unit: unitVal
-    };
-
-    try {
-      await callGasApi('saveInventoryData', payload);
-      setElValue('qty', '');
-      try {
-        localStorage.removeItem(CACHE_KEYS.RECENT_ENTRY);
-        localStorage.removeItem(CACHE_KEYS.DASH_STOCK);
-      } catch (e) {}
-      if (st) { st.style.color = '#16a34a'; st.innerText = '✅ Saved & stock updated!'; }
-      await loadData(true);
-      if (document.getElementById('viewDash')?.classList.contains('active')) {
-        await loadDashboard(true);
-      }
-    } catch (err) {
-      enqueuePendingAction('saveInventoryData', payload, 'Entry ' + prodVal);
-      if (st) { st.style.color = '#dc2626'; st.innerText = '⚠️ Queued for retry: ' + err.message; }
-    } finally {
-      isSubmittingInventory = false;
-      if (btn) btn.disabled = false;
-    }
-  }
- async function loadData(forceRefresh) {
-    const cached = readCache(CACHE_KEYS.RECENT_ENTRY);
-    if (cached && !forceRefresh) {
-      renderRecentEntriesTable(cached);
-      return;
-    }
-    try {
-      const rows = await callGasApi('getRecentData');
-      writeCache(CACHE_KEYS.RECENT_ENTRY, rows);
-      renderRecentEntriesTable(rows);
     } catch (e) {
       console.warn('loadData failed:', e);
     }
   }
-
-  window.__hcIsSubmittingInventory = window.__hcIsSubmittingInventory || false;
 
   async function submitData() {
     if (window.__hcIsSubmittingInventory) return;
 
     const st = document.getElementById('status');
     const btn = document.getElementById('saveBtn');
+    const todayIso = getLocalDateIso();
     const dateVal = (document.getElementById('date') && document.getElementById('date').value) || todayIso;
     const catVal = (document.getElementById('category') && document.getElementById('category').value) || 'Food';
     const typeVal = (document.getElementById('type') && document.getElementById('type').value) || 'Received';
@@ -4401,7 +4293,6 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
     window.__hcIsSubmittingInventory = true;
     if (btn) btn.disabled = true;
     if (st) { st.style.color = '#15803d'; st.innerText = 'Saving entry...'; }
-
     const payload = {
       date: dateVal,
       branch: INVENTORY_BRANCH,
@@ -4421,7 +4312,8 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       } catch (e) {}
       if (st) { st.style.color = '#16a34a'; st.innerText = '✅ Saved & stock updated!'; }
       await loadData(true);
-      if (document.getElementById('viewDash')?.classList.contains('active')) {
+      const dashView = document.getElementById('viewDash');
+      if (dashView && dashView.classList.contains('active')) {
         await loadDashboard(true);
       }
     } catch (err) {
@@ -4432,6 +4324,7 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       if (btn) btn.disabled = false;
     }
   }
+
   function submitProductWaste(wasteEntry) {
     const entry = wasteEntry || {};
     const productName = String(entry.productName || '').trim();
@@ -4441,12 +4334,8 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
     const cashierName = (currentCashier && currentCashier.name) || '';
     const shiftIdVal = (activeShift && activeShift.shiftId) || '';
 
-    if (!productName) {
-      return Promise.reject(new Error('Product name is required'));
-    }
-    if (!qty || qty <= 0) {
-      return Promise.reject(new Error('Waste quantity must be greater than 0'));
-    }
+    if (!productName) return Promise.reject(new Error('Product name is required'));
+    if (!qty || qty <= 0) return Promise.reject(new Error('Waste quantity must be greater than 0'));
 
     const nowObj = new Date();
     const pad2 = function(n) { return ('0' + n).slice(-2); };
@@ -4482,6 +4371,7 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       });
   }
 
+  /* ------------------------- DASHBOARD ------------------------- */
   function countAndTagLowStock(list) {
     let totalLow = 0;
     const items = (list || []).map(function(row) {
@@ -4558,17 +4448,7 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
     }).join('') : '<tr><td colspan="3" style="text-align:center;">No stock data</td></tr>');
   }
 
-  const RECIPE_BOM_STORAGE_KEY = 'HC_RECIPE_BOM_CACHE_V2';
-  let SHEET_RECIPE_BOM = { bomById: {}, bomByName: {} };
-
-  function normalizeBomEntry(ing) {
-    return {
-      productName: canonicalizeProductName(ing.productName),
-      qty: Number(ing.qty || 0),
-      unit: normalizeBomUnit(ing.unit)
-    };
-  }
-
+  /* ------------------------- RECIPE BOM ------------------------- */
   const MENU_RECIPE_BOM = {
     'ITM-08': [
       { productName: 'Thick Cream 1*24', qty: 40, unit: 'g' },
@@ -4807,10 +4687,7 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       if (!raw) return false;
       const parsed = JSON.parse(raw);
       if (parsed && (parsed.bomById || parsed.bomByName)) {
-        SHEET_RECIPE_BOM = {
-          bomById: parsed.bomById || {},
-          bomByName: parsed.bomByName || {}
-        };
+        SHEET_RECIPE_BOM = { bomById: parsed.bomById || {}, bomByName: parsed.bomByName || {} };
         return true;
       }
     } catch (e) {}
@@ -4819,20 +4696,15 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
 
   function refreshRecipeBomFromSheet(forceReload) {
     if (!forceReload && loadRecipeBomCache()) {
-      if (typeof renderCart === 'function') renderCart();
+      renderCart();
       return Promise.resolve(SHEET_RECIPE_BOM);
     }
     return callGasApi('getRecipeBom', {}).then(function(res) {
       const payload = (res && res.data) ? res.data : res;
       if (payload && (payload.bomById || payload.bomByName)) {
-        SHEET_RECIPE_BOM = {
-          bomById: payload.bomById || {},
-          bomByName: payload.bomByName || {}
-        };
-        try {
-          localStorage.setItem(RECIPE_BOM_STORAGE_KEY, JSON.stringify(SHEET_RECIPE_BOM));
-        } catch (e) {}
-        if (typeof renderCart === 'function') renderCart();
+        SHEET_RECIPE_BOM = { bomById: payload.bomById || {}, bomByName: payload.bomByName || {} };
+        try { localStorage.setItem(RECIPE_BOM_STORAGE_KEY, JSON.stringify(SHEET_RECIPE_BOM)); } catch (e) {}
+        renderCart();
       }
       return SHEET_RECIPE_BOM;
     }).catch(function() {
@@ -4858,6 +4730,14 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
       : [];
   }
 
+  function normalizeBomEntry(ing) {
+    return {
+      productName: canonicalizeProductName(ing.productName),
+      qty: Number(ing.qty || 0),
+      unit: normalizeBomUnit(ing.unit)
+    };
+  }
+
   function resolveItemRecipeDeductions(item, orderContext) {
     const qtySold = Number((item && item.qty) || 0);
     if (!qtySold || qtySold <= 0) return [];
@@ -4865,11 +4745,9 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
     const rawId = (item && item.id) || '';
     const rawName = (item && item.name) || '';
     const baseBom = getActiveBomListForItem(rawId, rawName);
-    const cupOverrideList = typeof resolveOrderCupDeductions === 'function'
-      ? resolveOrderCupDeductions(item, orderContext)
-      : [];
-
+    const cupOverrideList = resolveOrderCupDeductions(item, orderContext);
     const hasAnyCupOverride = Array.isArray(cupOverrideList) && cupOverrideList.length > 0;
+
     const results = [];
     const seenKeys = {};
 
@@ -4895,9 +4773,7 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
 
     baseBom.forEach(function(ing) {
       const canonIng = canonicalizeProductName(ing.productName).toLowerCase();
-      const isCupIngredient = canonIng.indexOf('cup') !== -1;
-      if (isCupIngredient && hasAnyCupOverride) return;
-
+      if (canonIng.indexOf('cup') !== -1 && hasAnyCupOverride) return;
       pushDeduct(ing.productName, Number(ing.qty || 0) * qtySold, ing.unit);
     });
 
@@ -4910,460 +4786,206 @@ function buildRecipeUnitOptionsHtml(selectedUnit) {
     return results;
   }
 
-  function getCartIngredientPreviewList() {
-    const noteEl = document.getElementById('customerNotesInput');
-    const customerNote = (noteEl ? noteEl.value : '').trim();
-    const currentOrderType = typeof orderType !== 'undefined' ? orderType : '';
-    const map = {};
+  /* ------------------------- APP CONFIG / INIT ------------------------- */
+  function applyAppConfig(cfg) {
+    if (!cfg || cfg.ok === false) return;
+    const invBranch = INVENTORY_BRANCH;
+    const posBranches = (Array.isArray(POS_BRANCHES) && POS_BRANCHES.length) ? POS_BRANCHES : ['BLVD.1', 'BLVD.2'];
+    const urlBranch = urlBranchParam || getUrlBranchParam();
 
-    (typeof cart !== 'undefined' ? cart : []).forEach(function(entry) {
-      const list = resolveItemRecipeDeductions(entry, { customerNote: customerNote, orderType: currentOrderType });
-      list.forEach(function(ing) {
-        const canonicalName = canonicalizeProductName(ing.productName);
-        const unit = normalizeBomUnit(ing.unit || '');
-        const key = canonicalName + '||' + unit;
-        if (!map[key]) {
-          map[key] = {
-            productName: canonicalName,
-            deductQty: 0,
-            unit: unit
-          };
+    if (Array.isArray(cfg.products) && cfg.products.length > 0) {
+      allProducts = cfg.products;
+    }
+    allBranches = [invBranch];
+
+    const posSelect = document.getElementById('posBranch');
+    if (posSelect) {
+      posSelect.innerHTML = posBranches.map(function(b) {
+        return '<option value="' + escapeHtml(b) + '">' + escapeHtml(b) + '</option>';
+      }).join('');
+
+      if (urlBranch === 'BLVD.1' || urlBranch === 'BLVD.2') {
+        posLockedBranch = urlBranch;
+        posSelect.value = urlBranch;
+        posSelect.disabled = true;
+      } else if (!posSelect.value) {
+        posSelect.value = 'BLVD.1';
+      }
+    }
+
+    const rawPosCfg = (cfg.posConfig && typeof cfg.posConfig === 'object') ? cfg.posConfig : null;
+    const fallbackItems = Array.isArray(cfg.items) ? cfg.items : [];
+    const fallbackCats = Array.isArray(cfg.categories) ? cfg.categories : [];
+
+    if (rawPosCfg || fallbackItems.length > 0) {
+      const prevItems = (posConfig && Array.isArray(posConfig.items)) ? posConfig.items : [];
+      const prevCats = (posConfig && Array.isArray(posConfig.categories)) ? posConfig.categories : [];
+      const nextItems = (rawPosCfg && Array.isArray(rawPosCfg.items)) ? rawPosCfg.items : fallbackItems;
+      const nextCats = (rawPosCfg && Array.isArray(rawPosCfg.categories)) ? rawPosCfg.categories : fallbackCats;
+
+      posConfig = {
+        allowedBranches: (rawPosCfg && Array.isArray(rawPosCfg.allowedBranches) && rawPosCfg.allowedBranches.length)
+          ? rawPosCfg.allowedBranches
+          : posBranches.slice(),
+        categories: nextCats.length > 0 ? nextCats : prevCats,
+        items: nextItems.length > 0 ? nextItems : prevItems
+      };
+
+      (posConfig.items || []).forEach(function(it) {
+        const id = it.id || it.itemId || '';
+        const name = it.name || it.itemName || '';
+        const cloudImg = String(it.image || it.imageUrl || it.photo || it.img || '').trim();
+        const cloudAr = String(it.nameAr || it.arabicName || it.name_ar || it.arName || '').trim();
+        if (cloudImg && cloudImg.indexOf('data:image/') !== 0) {
+          storeItemImageUrl(id, name, cloudImg);
         }
-        map[key].deductQty = Number((map[key].deductQty + Number(ing.deductQty || 0)).toFixed(4));
+        if (cloudAr) {
+          storeItemArabicName(id, name, cloudAr);
+        }
       });
-    });
 
-    return Object.keys(map).map(function(k) {
-      return map[k];
-    });
-  }
-
-  function getRefundMethodInstruction(paymentMethod, totalAmount, splitBreakdown) {
-    const pm = String(paymentMethod || 'Cash').trim().toLowerCase();
-    const amt = Number(totalAmount || 0).toFixed(2);
-
-    if (pm.indexOf('card') !== -1 || pm.indexOf('mada') !== -1) {
-      return 'Card (Mada): Mada টার্মিনালে ' + amt + ' SAR Refund দিন (ক্যাশ ড্রয়ার থেকে ক্যাশ দেবেন না)।';
-    }
-    if (pm.indexOf('split') !== -1) {
-      const cashPart = splitBreakdown && splitBreakdown.cash !== undefined
-        ? Number(splitBreakdown.cash).toFixed(2)
-        : null;
-      const cardPart = splitBreakdown && splitBreakdown.card !== undefined
-        ? Number(splitBreakdown.card).toFixed(2)
-        : (cashPart !== null ? Math.max(0, Number(totalAmount || 0) - Number(cashPart)).toFixed(2) : null);
-
-      if (cashPart !== null && cardPart !== null) {
-        return 'Split: ক্যাশ ড্রয়ার থেকে ' + cashPart + ' SAR Cash ফেরত দিন এবং Mada টার্মিনালে ' + cardPart + ' SAR Refund দিন।';
+      if (posConfig.items.length > 0) {
+        const activeBranch = posLockedBranch || urlBranch ||
+          (posSelect && posSelect.value) || getActivePosBranch() || 'BLVD.1';
+        saveCachedMenuState_(activeBranch, posConfig);
       }
-      return 'Split: অর্ডারের Cash অংশ ড্রয়ার থেকে ফেরত দিন এবং Card অংশ Mada টার্মিনালে Refund দিন।';
-    }
-    return 'Cash: ক্যাশ ড্রয়ার থেকে ' + amt + ' SAR Cash ফেরত দিন।';
-  }
-
-  let pendingReturnOrder = {
-    orderId: '',
-    originalMethod: '',
-    totalAmount: 0,
-    splitCash: 0,
-    splitCard: 0,
-    selectedMethod: 'Cash'
-  };
-
-  function selectReturnMethod(method) {
-    pendingReturnOrder.selectedMethod = method === "Card (Mada)" ? "Card (Mada)" : "Cash";
-    const btnCash = document.getElementById("retBtnCash");
-    const btnCard = document.getElementById("retBtnCard");
-
-    if (btnCash) {
-      btnCash.className = pendingReturnOrder.selectedMethod === "Cash"
-        ? "pill-btn btn-green"
-        : "pill-btn btn-outline";
-    }
-    if (btnCard) {
-      btnCard.className = pendingReturnOrder.selectedMethod === "Card (Mada)"
-        ? "pill-btn btn-green"
-        : "pill-btn btn-outline";
     }
 
-    const infoEl = document.getElementById("retOrderInfo");
-    if (infoEl && pendingReturnOrder.orderId) {
-      const inst = getRefundMethodInstruction(pendingReturnOrder.selectedMethod, pendingReturnOrder.totalAmount);
-      infoEl.innerHTML =
-        "<b>Order ID:</b> #" + escapeHtml(pendingReturnOrder.orderId) + "<br>" +
-        "<b>Original Payment:</b> " + escapeHtml(pendingReturnOrder.originalMethod) + "<br>" +
-        "<b>Amount:</b> " + Number(pendingReturnOrder.totalAmount || 0).toFixed(2) + " SAR<br>" +
-        "<div style='margin-top:6px; color:#0f766e; font-weight:600;'>" + escapeHtml(inst) + "</div>";
+    if (cfg.brandLogo && safeIsValidImageSrc(cfg.brandLogo)) {
+      try { localStorage.setItem(HC_TOPBAR_LOGO_KEY, cfg.brandLogo); } catch (e) {}
+      applySavedTopbarLogo();
     }
-  }
 
-  function hideOrderReturnModal() {
-    const modalEl = document.getElementById("orderReturnModal");
-    if (modalEl) {
-      modalEl.classList.remove("active");
-      modalEl.classList.remove("open");
-      modalEl.style.display = "none";
-      modalEl.style.visibility = "hidden";
-      modalEl.style.opacity = "0";
-      modalEl.style.pointerEvents = "none";
-      modalEl.removeAttribute("data-order-id");
+    if (Array.isArray(cfg.cashiers) && cfg.cashiers.some(function(item) { return item && String(item.name || '').trim() !== ''; })) {
+      cashierList = cfg.cashiers.slice();
+    } else if (!cashierList.length) {
+      cashierList = POS_STAFF_USERS.slice();
     }
-    if (typeof closeModal === "function") {
-      try { closeModal("orderReturnModal"); } catch (e) {}
+
+    const branchEl = document.getElementById('branch');
+    if (branchEl) {
+      branchEl.innerHTML = '<option value="' + escapeHtml(invBranch) + '">' + escapeHtml(invBranch) + '</option>';
+      branchEl.value = invBranch;
+      branchEl.disabled = true;
+    }
+
+    const lockBtnEl = document.getElementById('lockBtn');
+    if (lockBtnEl) {
+      lockBtnEl.innerText = '🔒 ' + invBranch + ' Locked';
+      lockBtnEl.style.color = '#15803d';
+    }
+
+    const dashBranchEl = document.getElementById('dashBranch');
+    if (dashBranchEl) {
+      dashBranchEl.innerHTML = '<option value="' + escapeHtml(invBranch) + '">' + escapeHtml(invBranch) + '</option>';
+      dashBranchEl.value = invBranch;
+      dashBranchEl.disabled = true;
+    }
+
+    onBranchChange();
+    initPosUI();
+    populateCashierDropdown();
+
+    const menuAdminView = document.getElementById('viewMenuAdmin');
+    if (menuAdminView && menuAdminView.classList.contains('active')) {
+      renderAdminMenuTable();
     }
   }
 
-  function handleAdminOrderReturn(orderId, paymentMethod, totalAmount) {
-    const cleanId = String(orderId || "").trim();
-    if (!cleanId) return;
-
-    const orig = String(paymentMethod || "Card (Mada)").trim();
-    const amt = Number(totalAmount || 0);
-    const defaultChoice = orig.toLowerCase().indexOf("cash") !== -1 ? "Cash" : "Card (Mada)";
-
-    window.activeReturnOrderId = cleanId;
-    pendingReturnOrder = {
-      orderId: cleanId,
-      originalMethod: orig,
-      totalAmount: amt,
-      selectedMethod: defaultChoice
-    };
-
-    const modalEl = document.getElementById("orderReturnModal");
-    if (modalEl) {
-      modalEl.setAttribute("data-order-id", cleanId);
-      modalEl.classList.add("active");
-      modalEl.style.display = "flex";
-      modalEl.style.visibility = "visible";
-      modalEl.style.opacity = "1";
-      modalEl.style.pointerEvents = "auto";
-    }
-
-    const pinEl = document.getElementById("retAdminPinInput");
-    const reasonEl = document.getElementById("retReasonInput");
-    const statusEl = document.getElementById("retStatusMsg");
-    if (pinEl) pinEl.value = "";
-    if (reasonEl) reasonEl.value = "Customer Return";
-    if (statusEl) statusEl.textContent = "";
-
-    selectReturnMethod(defaultChoice);
+  function toggleBranchLock() {
+    setBgBadge('saved', 'Inventory Branch is locked to BLVD (POS: BLVD.1 & BLVD.2)');
   }
 
-  const HC_SESSION_KEY = "hazzat_cashier_session_v1";
-
-  function saveCashierSession(sessionObj) {
+  async function refreshMenuAndProducts() {
+    setBgBadge('saving', '⏳ Syncing menu & images from cloud...');
     try {
-      if (!sessionObj) return;
-      localStorage.setItem(HC_SESSION_KEY, JSON.stringify(sessionObj));
-    } catch (_) {}
-  }
-
-  function clearCashierSession() {
-    try {
-      localStorage.removeItem(HC_SESSION_KEY);
-    } catch (_) {}
-  }
-
-  function restoreCashierSessionSafe() {
-    try {
-      const raw = localStorage.getItem(HC_SESSION_KEY);
-      if (!raw) return null;
-      const saved = JSON.parse(raw);
-      if (!saved || !saved.name) return null;
-
-      if (typeof setCurrentCashier === "function") {
-        setCurrentCashier(saved);
-      } else if (typeof window.currentCashier !== "undefined") {
-        window.currentCashier = saved;
+      const cfg = await callGasApi('getAppConfig');
+      if (!cfg || cfg.ok === false) {
+        throw new Error((cfg && cfg.error) || 'Empty app config received');
       }
-      return saved;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  function confirmAdminOrderReturn() {
-    const pinEl = document.getElementById("retAdminPinInput");
-    const reasonEl = document.getElementById("retReasonInput");
-    const statusEl = document.getElementById("retStatusMsg");
-    const modalEl = document.getElementById("orderReturnModal");
-
-    const adminPin = pinEl ? String(pinEl.value || "").trim() : "";
-    const reason = reasonEl ? String(reasonEl.value || "Customer Return").trim() : "Customer Return";
-    const refundMethod = (typeof pendingReturnOrder !== "undefined" && pendingReturnOrder && pendingReturnOrder.selectedMethod)
-      ? String(pendingReturnOrder.selectedMethod).trim()
-      : "Cash";
-
-    const rawOrderId = (typeof pendingReturnOrder !== "undefined" && pendingReturnOrder && pendingReturnOrder.orderId)
-      ? pendingReturnOrder.orderId
-      : (window.activeReturnOrderId || (modalEl ? modalEl.getAttribute("data-order-id") : "") || "");
-    const orderId = String(rawOrderId || "").trim();
-
-    if (!orderId) {
-      if (statusEl) statusEl.textContent = "Order ID পাওয়া যায়নি। মডাল বন্ধ করে আবার Return বাটনে চাপুন।";
-      return;
-    }
-
-    if (!adminPin) {
-      if (statusEl) statusEl.textContent = "Admin PIN দিন।";
-      return;
-    }
-
-    if (statusEl) statusEl.textContent = "Processing return (" + refundMethod + ")...";
-
-    const payload = {
-      action: "processPosOrderReturn",
-      orderId: orderId,
-      order_id: orderId,
-      id: orderId,
-      refundMethod: refundMethod,
-      returnMethod: refundMethod,
-      adminPin: adminPin,
-      reason: reason
-    };
-
-    function onDone(res) {
-      if (typeof pendingReturnOrder !== "undefined" && pendingReturnOrder) {
-        pendingReturnOrder.orderId = "";
+      const hasItems = Array.isArray(cfg.items) && cfg.items.length > 0;
+      if (hasItems || !readCache(CACHE_KEYS.APP_CFG)) {
+        writeCache(CACHE_KEYS.APP_CFG, cfg);
       }
-      window.activeReturnOrderId = "";
-      if (typeof hideOrderReturnModal === "function") hideOrderReturnModal();
-      restoreCashierSessionSafe();
-      alert((res && res.message) || ("Order #" + orderId + " (" + refundMethod + ") Return সম্পন্ন হয়েছে।"));
-      if (typeof clearSalesReportCaches === "function") clearSalesReportCaches();
-      if (typeof loadSalesReport === "function") loadSalesReport(true);
-    }
-
-    function onErr(err) {
-      const msg = "Return ব্যর্থ হয়েছে: " + (err && err.message ? err.message : err);
-      if (statusEl) statusEl.textContent = msg;
-      else alert(msg);
-    }
-
-    if (typeof callGasApi === "function") {
-      callGasApi("processPosOrderReturn", payload)
-        .then(function(res) {
-          if (res && (res.ok === false || res.error)) {
-            throw new Error(res.error || res.message || "Return failed");
-          }
-          onDone(res);
-        })
-        .catch(onErr);
-    } else if (typeof google !== "undefined" && google.script && google.script.run) {
-      google.script.run
-        .withSuccessHandler(onDone)
-        .withFailureHandler(onErr)
-        .processPosOrderReturn(payload);
-    } else if (typeof GAS_WEB_APP_URL !== "undefined" && GAS_WEB_APP_URL) {
-      fetch(GAS_WEB_APP_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      })
-        .then(function(r) { return r.json(); })
-        .then(function(res) {
-          if (!res || res.ok === false || res.error) {
-            throw new Error((res && (res.error || res.message)) || "Return failed");
-          }
-          onDone(res);
-        })
-        .catch(onErr);
-    } else {
-      onErr("Backend endpoint পাওয়া যায়নি।");
+      applyAppConfig(cfg);
+      setBgBadge('saved', 'All Devices Synced ✓');
+    } catch (e) {
+      setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Sync error'));
     }
   }
 
-  let lastBranchLockCheck = 0;
-
-  function enforceShiftOrCashierBranchLock() {
-    restoreCashierSessionSafe();
-
-    const branchSel = document.getElementById("posBranch");
-    if (!branchSel) return;
-
-    const shiftBranch = (typeof activeShift !== "undefined" && activeShift && activeShift.isOpen && activeShift.branch)
-      ? String(activeShift.branch).trim().toUpperCase()
-      : "";
-
-    const cashierName =
-      (typeof currentCashier !== "undefined" && currentCashier && (currentCashier.name || currentCashier.cashierName)) ||
-      "";
-
-    const mappedCashierBranch = typeof getDefaultBranchForCashier === "function"
-      ? String(getDefaultBranchForCashier(cashierName) || "").trim().toUpperCase()
-      : "";
-
-    const targetBranch = (shiftBranch === "BLVD.1" || shiftBranch === "BLVD.2")
-      ? shiftBranch
-      : ((mappedCashierBranch === "BLVD.1" || mappedCashierBranch === "BLVD.2") ? mappedCashierBranch : "");
-
-    if (!targetBranch) return;
-
-    let hasOpt = false;
-    for (let i = 0; i < branchSel.options.length; i++) {
-      if (String(branchSel.options[i].value || "").trim().toUpperCase() === targetBranch) {
-        hasOpt = true;
-        break;
-      }
-    }
-    if (!hasOpt) {
-      const opt = document.createElement("option");
-      opt.value = targetBranch;
-      opt.text = targetBranch;
-      branchSel.appendChild(opt);
-    }
-
-    if (typeof posLockedBranch !== "undefined") {
-      posLockedBranch = targetBranch;
-    }
-
-    const currentVal = String(branchSel.value || "").trim().toUpperCase();
-    if (currentVal !== targetBranch) {
-      branchSel.value = targetBranch;
-      if (typeof clearCartForBranchSwitch === "function") clearCartForBranchSwitch(targetBranch);
-      if (typeof renderCart === "function") renderCart();
-
-      const now = Date.now();
-      if (typeof refreshActiveShift === "function" && now - lastBranchLockCheck > 5000) {
-        lastBranchLockCheck = now;
-        refreshActiveShift();
-      }
-    }
-
-    branchSel.disabled = true;
-  }
-
-  function safeCall_(fnName) {
-    const args = Array.prototype.slice.call(arguments, 1);
-    if (typeof window[fnName] === "function") {
-      try { return window[fnName].apply(null, args); } catch (e) { console.warn(fnName, e); }
-    }
-  }
-
-  if (typeof window.renderCategories !== "function") {
-    window.renderCategories = function renderCategories() {
-      const bar = document.getElementById("categoryBar");
-      if (!bar) return;
-      const cfg = window.posConfig || {};
-      const cats = ["ALL", ...(Array.isArray(cfg.categories) ? cfg.categories : [])];
-      const active = window.activeCategory || "ALL";
-      bar.innerHTML = cats.map((c) => {
-        const safe = String(c).replace(/</g, "&lt;").replace(/"/g, "&quot;");
-        const cls = active === c ? "cat-btn active" : "cat-btn";
-        return `<button type="button" class="${cls}" onclick="selectCategory('${safe}')">${safe}</button>`;
-      }).join("");
-    };
-  }
-
-  if (typeof window.selectCategory !== "function") {
-    window.selectCategory = function selectCategory(cat) {
-      window.activeCategory = cat;
-      if (typeof renderCategories === "function") renderCategories();
-      if (typeof renderMenu === "function") renderMenu();
-    };
-  }
-
-  if (typeof window.renderMenu !== "function") {
-    window.renderMenu = function renderMenu() {
-      const grid = document.getElementById("menuGrid");
-      if (!grid) return;
-      const cfg = window.posConfig || {};
-      const items = Array.isArray(cfg.items) ? cfg.items : [];
-      const active = window.activeCategory || "ALL";
-      const q = String((document.getElementById("searchInput") || {}).value || "").trim().toLowerCase();
-      const filtered = items.filter((it) => {
-        const catOk = active === "ALL" || it.category === active;
-        const n = String(it.name || "").toLowerCase();
-        const ar = String(it.nameAr || "").toLowerCase();
-        return catOk && (!q || n.includes(q) || ar.includes(q));
-      });
-      if (!filtered.length) {
-        grid.innerHTML = `<p class="status">No active menu items found.</p>`;
-        return;
-      }
-      grid.innerHTML = filtered.map((it) => {
-        const price = Number(it.price) || 0;
-        const name = String(it.name || "").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-        return `<div class="item" onclick="addToCart('${name}', ${price})"><div class="name">${name}</div><div class="price">${price.toFixed(2)} SAR</div></div>`;
-      }).join("");
-    };
-  }
-
-  if (typeof window.renderCart !== "function") {
-    window.renderCart = function renderCart() {
-      const box = document.getElementById("cartItems");
-      const list = Array.isArray(window.cart) ? window.cart : [];
-      if (box) {
-        box.innerHTML = list.length
-          ? list.map((x) => {
-              const safeName = String(x.name || "").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-              return `<div class="cart-row"><span>${safeName}</span><span>x${Number(x.qty || 1)}</span></div>`;
-            }).join("")
-          : `<div class="status">Cart is empty</div>`;
-      }
-    };
-  }
-
-  function initApp() {
-    if (typeof applySavedTopbarLogo === "function") applySavedTopbarLogo();
-    if (typeof setPaymentMethod === "function") setPaymentMethod("Card (Mada)");
-    if (typeof selectReturnMethod === "function") selectReturnMethod("Cash");
+  async function initApp() {
+    applySavedTopbarLogo();
+    setPaymentMethod('Card (Mada)');
 
     const restoredSession = restoreCashierSessionSafe();
+    updateCashierBadge();
 
-    if (typeof CACHE_KEYS !== "undefined" && CACHE_KEYS.APP_CFG && typeof readCache === "function") {
-      let cachedCfg = null;
-      try {
-        cachedCfg = readCache(CACHE_KEYS.APP_CFG);
-      } catch (_) {
-        cachedCfg = null;
+    const cachedCfg = readCache(CACHE_KEYS.APP_CFG);
+    const hasCachedItems = cachedCfg && cachedCfg.ok !== false &&
+      ((Array.isArray(cachedCfg.items) && cachedCfg.items.length > 0) ||
+       (cachedCfg.posConfig && Array.isArray(cachedCfg.posConfig.items) && cachedCfg.posConfig.items.length > 0));
+    if (hasCachedItems) {
+      applyAppConfig(cachedCfg);
+    }
+
+    enforceShiftOrCashierBranchLock();
+    initPosUI();
+
+    try {
+      const cfg = await callGasApi('getAppConfig');
+      if (cfg && cfg.ok !== false) {
+        writeCache(CACHE_KEYS.APP_CFG, cfg);
+        applyAppConfig(cfg);
       }
-
-      const hasDirectItems = cachedCfg && Array.isArray(cachedCfg.items) && cachedCfg.items.length > 0;
-      const hasPosCfgItems = cachedCfg && cachedCfg.posConfig && Array.isArray(cachedCfg.posConfig.items) && cachedCfg.posConfig.items.length > 0;
-
-      if (cachedCfg && cachedCfg.ok !== false && (hasDirectItems || hasPosCfgItems)) {
-        if (typeof applyAppConfig === "function") {
-          applyAppConfig(cachedCfg);
-        } else if (typeof posConfig !== "undefined" && posConfig) {
-          const srcItems = hasPosCfgItems ? cachedCfg.posConfig.items : cachedCfg.items;
-          const srcCats = (cachedCfg.posConfig && Array.isArray(cachedCfg.posConfig.categories))
-            ? cachedCfg.posConfig.categories
-            : (Array.isArray(cachedCfg.categories) ? cachedCfg.categories : posConfig.categories);
-          posConfig.items = srcItems;
-          if (Array.isArray(srcCats)) posConfig.categories = srcCats;
-        }
-      }
+      await refreshActiveShift();
+      populateCashierDropdown();
+      if (!currentCashier) openCashierLoginModal();
+    } catch (e) {
+      setBgBadge('error', '⚠️ ' + (e && e.message ? e.message : 'Init error'));
+      if (cachedCfg && !currentCashier) openCashierLoginModal();
     }
 
-    if (typeof enforceShiftOrCashierBranchLock === "function") {
-      enforceShiftOrCashierBranchLock();
-    }
-
-    if (typeof initPosUI === "function") {
-      initPosUI();
-    } else {
-      if (typeof renderCategories === "function") renderCategories();
-      if (typeof renderMenu === "function") renderMenu();
-      if (typeof renderCart === "function") renderCart();
-    }
-
-    if (typeof loadAppConfig === "function") {
-      const res = loadAppConfig(false);
-      if (res && typeof res.then === "function") {
-        res.then(function() {
-          if (restoredSession && typeof setCurrentCashier === "function") {
-            setCurrentCashier(restoredSession);
-          }
-          if (typeof enforceShiftOrCashierBranchLock === "function") enforceShiftOrCashierBranchLock();
-          if (typeof initPosUI === "function") initPosUI();
-        }).catch(function() {});
-      }
-    }
+    refreshRecipeBomFromSheet(false);
+    loadData(true);
   }
 
+  /* ------------------------- BOOT ------------------------- */
+  document.addEventListener("DOMContentLoaded", function() {
+    bindCashierBranchSync();
+    setTimeout(bindCashierBranchSync, 350);
+    setTimeout(bindCashierBranchSync, 1000);
+  });
+
+  urlBranchParam = getUrlBranchParam();
+  posLockedBranch =
+    urlBranchParam ||
+    (currentCashier && (currentCashier.branch || currentCashier.assignedBranch)) ||
+    readStorageJson_(localStorage, POS_BRANCH_STORAGE_KEY, '') ||
+    '';
+  menuImagesMap = readStorageJson_(localStorage, CACHE_KEYS.MENU_IMAGES, {}) || {};
+  customArabicMap = loadCustomArabicMap() || {};
+
+  (function seedMenuCacheFromLocal() {
+    const cachedMenuInit = loadCachedMenuState_(posLockedBranch, urlBranchParam);
+    if (cachedMenuInit && cachedMenuInit.items && cachedMenuInit.items.length) {
+      posConfig = {
+        allowedBranches: POS_BRANCHES.slice(),
+        categories: cachedMenuInit.categories || [],
+        items: cachedMenuInit.items || []
+      };
+    }
+  })();
+
+  const todayIsoBoot = getLocalDateIso();
+  setElValue('date', todayIsoBoot);
+  setElValue('posDate', todayIsoBoot);
+  setElValue('repDate', todayIsoBoot);
+
+  renderPendingQueueBanner();
   initApp();
-  if (!window.__hcBranchLockTimer && typeof enforceShiftOrCashierBranchLock === "function") {
+
+  if (!window.__hcBranchLockTimer) {
     window.__hcBranchLockTimer = setInterval(function() {
       restoreCashierSessionSafe();
       enforceShiftOrCashierBranchLock();
