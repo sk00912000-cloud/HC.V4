@@ -1251,6 +1251,7 @@
 
 <script>
   const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxZkt4FUMEPXmISduM8gtLvY2n8V9LBBuW6VvjwlLEIVE2DjVau9afq6Xupfx0HzAWf/exec";
+  const FIREBASE_DB_URL = "https://hazzat-chapati-v4-default-rtdb.firebaseio.com";
   const DEFAULT_REPO_LOGO = "./hazzat%20logo%203d.jpeg";
   const HC_TOPBAR_LOGO_KEY = "hazzat_topbar_logo_v1";
 
@@ -3255,7 +3256,7 @@
     setPosPayButtonsDisabled(false);
   }
 
-  function submitPosOrder(shouldPrint) {
+ function submitPosOrder(shouldPrint) {
     const st = document.getElementById('posStatus');
 
     if (posOrderSubmitting) return;
@@ -3389,24 +3390,48 @@
 
     pendingBackgroundSaves += 1;
     setBgBadge('saving', '⏳ Syncing order...');
-    callGasApi('createPosOrder', apiPayload).then(function(res) {
+
+    const gasPromise = callGasApi('createPosOrder', apiPayload);
+    const fbPromise = (typeof pushOrderToFirebase === 'function')
+      ? pushOrderToFirebase(apiPayload)
+      : Promise.resolve(null);
+
+    Promise.allSettled([gasPromise, fbPromise]).then(function(results) {
       pendingBackgroundSaves = Math.max(0, pendingBackgroundSaves - 1);
       releasePosSubmit();
-      setBgBadge('saved', 'Order Saved ✓');
-      if (st) st.innerText = '✅ Synced: ' + ((res && res.orderId) || tempOrderId);
-      try { localStorage.removeItem(CACHE_KEYS.DASH_STOCK); } catch (e) {}
-    }).catch(function(err) {
-      pendingBackgroundSaves = Math.max(0, pendingBackgroundSaves - 1);
-      releasePosSubmit();
-      setBgBadge('error', '⚠️ Sync failed');
-      enqueuePendingAction('createPosOrder', apiPayload, 'Order ' + tempOrderId);
-      if (st) {
-        st.style.color = '#dc2626';
-        st.innerText = '⚠️ Queued for retry (' + err.message + ')';
+
+      const gasResult = results[0];
+      const fbResult = results[1];
+
+      if (gasResult.status === 'fulfilled') {
+        const res = gasResult.value;
+        const savedId = (res && res.orderId) || tempOrderId;
+        try { localStorage.removeItem(CACHE_KEYS.DASH_STOCK); } catch (e) {}
+
+        if (fbResult.status === 'fulfilled') {
+          setBgBadge('saved', 'Order Saved ✓');
+          if (st) {
+            st.style.color = '#15803d';
+            st.innerText = '✅ Synced (GAS + Firebase): ' + savedId;
+          }
+        } else {
+          setBgBadge('error', '⚠️ FB sync failed');
+          if (st) {
+            st.style.color = '#b45309';
+            st.innerText = '✅ GAS saved, Firebase failed: ' + savedId;
+          }
+        }
+      } else {
+        const err = gasResult.reason || new Error('Sync failed');
+        setBgBadge('error', '⚠️ Sync failed');
+        enqueuePendingAction('createPosOrder', apiPayload, 'Order ' + tempOrderId);
+        if (st) {
+          st.style.color = '#dc2626';
+          st.innerText = '⚠️ Queued for retry (' + err.message + ')';
+        }
       }
     });
   }
-
   function buildOrderIngredientDeductions(cartItems, customerNote, currentOrderType) {
     const map = {};
     (cartItems || []).forEach(function(entry) {
@@ -4977,6 +5002,8 @@
     }
   })();
 
+  const FIREBASE_DB_URL = "https://hazzat-chapati-v4-default-rtdb.firebaseio.com";
+
   const todayIsoBoot = getLocalDateIso();
   setElValue('date', todayIsoBoot);
   setElValue('posDate', todayIsoBoot);
@@ -4990,6 +5017,35 @@
       restoreCashierSessionSafe();
       enforceShiftOrCashierBranchLock();
     }, 5000);
+  }
+
+  async function pushOrderToFirebase(orderPayload) {
+    const orderId = encodeURIComponent(orderPayload.orderId || ("ORD-" + Date.now()));
+    const branch = encodeURIComponent(orderPayload.branch || "BLVD.1");
+    const url = `${FIREBASE_DB_URL}/pos_orders/${branch}/${orderId}.json`;
+
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...orderPayload,
+        syncedAt: new Date().toISOString()
+      })
+    });
+    if (!res.ok) throw new Error("Firebase write failed: " + res.status);
+    return await res.json();
+  }
+
+  async function syncShiftToFirebase(branch, shiftData) {
+    const safeBranch = encodeURIComponent(branch || "BLVD.1");
+    const url = `${FIREBASE_DB_URL}/shifts/${safeBranch}/active.json`;
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(shiftData || { isOpen: false })
+    });
+    if (!res.ok) throw new Error("Firebase shift sync failed: " + res.status);
+    return await res.json();
   }
 </script>
 </body>
