@@ -1454,34 +1454,45 @@
   }
 
   /* ------------------------- GAS API ------------------------- */
-  async function callGasApi(action, payload = {}) {
-    const url = (typeof GAS_WEB_APP_URL !== "undefined" && GAS_WEB_APP_URL) || window.API_URL;
-    if (!url) throw new Error("GAS_WEB_APP_URL is missing");
-
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action, payload })
-    });
-
-    const text = await res.text();
-    let json;
+  async function callGasApi(action, payload = {}, opts = {}) {
+    const allowFallback = !(opts && opts.allowFallback === false);
     try {
-      json = JSON.parse(text);
-    } catch (_) {
-      throw new Error("Invalid JSON from Apps Script: " + text.slice(0, 120));
-    }
+      const url = (typeof GAS_WEB_APP_URL !== "undefined" && GAS_WEB_APP_URL) || window.API_URL;
+      if (!url) throw new Error("GAS_WEB_APP_URL is missing");
 
-    if (json && json.ok === false) {
-      throw new Error(json.error || ("API failed: " + action));
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action, payload })
+      });
+
+      const text = await res.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (_) {
+        throw new Error("Apps Script unreachable (HTTP " + res.status + ")");
+      }
+
+      if (json && json.ok === false) {
+        const apiErr = new Error(json.error || ("API failed: " + action));
+        apiErr.isApiError = true;
+        throw apiErr;
+      }
+      if (action === 'verifyCashierLogin') rememberCashierCred_(payload);
+      return json && json.data !== undefined ? json.data : json;
+    } catch (err) {
+      if (!allowFallback || (err && err.isApiError)) throw err;
+      const fbHandler = HC_FIREBASE_FALLBACK[action];
+      if (typeof fbHandler !== 'function') throw err;
+      return await fbHandler(payload || {});
     }
-    return json && json.data !== undefined ? json.data : json;
   }
 
-  async function callGasApiWithRetry(action, payload = {}, retries = 2) {
+  async function callGasApiWithRetry(action, payload = {}, retries = 2, opts = {}) {
     for (let i = 0; i <= retries; i++) {
       try {
-        return await callGasApi(action, payload);
+        return await callGasApi(action, payload, opts);
       } catch (err) {
         const msg = String((err && err.message) || "");
         const isLock = /lock|busy|timeout/i.test(msg);
@@ -1490,6 +1501,343 @@
       }
     }
   }
+
+  /* ------------------------- FIREBASE FALLBACK (when GAS is down) ------------------------- */
+  const HC_CASHIER_CREDS_KEY = 'hazzat_pos_cashier_creds_v1';
+
+  function fbApiUrl_(path) {
+    return FIREBASE_DB_URL + '/' + String(path || '').replace(/^\/+/, '') + '.json';
+  }
+
+  function fbBranchKey_(branch) {
+    return String(branch || '').trim().replace(/[.#$\[\]\/]/g, '_');
+  }
+
+  function fbBranchFromKey_(key) {
+    const s = String(key || '').trim();
+    if (s === 'BLVD_1') return 'BLVD.1';
+    if (s === 'BLVD_2') return 'BLVD.2';
+    return s;
+  }
+
+  async function fbGet_(path) {
+    const res = await fetch(fbApiUrl_(path), { method: 'GET', cache: 'no-store' });
+    if (!res.ok) throw new Error('Firebase read failed: ' + res.status);
+    return await res.json();
+  }
+
+  async function fbPut_(path, value) {
+    const res = await fetch(fbApiUrl_(path), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(value)
+    });
+    if (!res.ok) throw new Error('Firebase write failed: ' + res.status);
+    return await res.json();
+  }
+
+  function formatRiyadhDateTime_(d) {
+    const dt = d || new Date();
+    try {
+      return dt.toLocaleString('sv-SE', { timeZone: 'Asia/Riyadh', hour12: false });
+    } catch (e) {
+      const p = function(n) { return ('0' + n).slice(-2); };
+      return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate()) + ' ' +
+        p(dt.getHours()) + ':' + p(dt.getMinutes()) + ':' + p(dt.getSeconds());
+    }
+  }
+
+  async function hashCashierPin_(name, pin) {
+    const data = String(name || '').trim().toLowerCase() + ':' + String(pin || '').trim();
+    try {
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+        const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
+        return Array.prototype.map.call(new Uint8Array(buf), function(b) {
+          return ('0' + b.toString(16)).slice(-2);
+        }).join('');
+      }
+    } catch (e) {}
+    return 'plain:' + data;
+  }
+
+  function rememberCashierCred_(payload) {
+    const name = String((payload && payload.name) || '').trim();
+    const pin = String((payload && payload.pin) || '').trim();
+    if (!name || !pin) return;
+    hashCashierPin_(name, pin).then(function(h) {
+      const creds = readStorageJson_(localStorage, HC_CASHIER_CREDS_KEY, {}) || {};
+      creds[name.toLowerCase()] = h;
+      writeStorageJson_(localStorage, HC_CASHIER_CREDS_KEY, creds);
+    }).catch(function() {});
+  }
+
+  async function fbVerifyCashierLogin_(payload) {
+    const name = String((payload && payload.name) || '').trim();
+    const pin = String((payload && payload.pin) || '').trim();
+    if (!pin) throw new Error('PIN আবশ্যক');
+    const list = getEffectiveCashierList();
+    const match = list.filter(function(c) {
+      return String((c && c.name) || '').trim().toLowerCase() === name.toLowerCase();
+    })[0];
+    if (!match) throw new Error('ভুল নাম বা PIN');
+    const creds = readStorageJson_(localStorage, HC_CASHIER_CREDS_KEY, {}) || {};
+    const storedHash = creds[name.toLowerCase()];
+    const inputHash = await hashCashierPin_(name, pin);
+    if (storedHash && storedHash !== inputHash) throw new Error('ভুল নাম বা PIN');
+    if (!storedHash) {
+      creds[name.toLowerCase()] = inputHash;
+      writeStorageJson_(localStorage, HC_CASHIER_CREDS_KEY, creds);
+    }
+    return { id: match.id || match.name, name: match.name, role: match.role || 'Cashier', status: 'Active' };
+  }
+
+  async function fbGetAppConfig_(payload) {
+    const cached = readCache(CACHE_KEYS.APP_CFG);
+    if (cached) return cached;
+    const menu = loadCachedMenuState_(getActivePosBranch(), urlBranchParam) ||
+      loadCachedMenuState_(posLockedBranch, urlBranchParam);
+    if (menu && Array.isArray(menu.items) && menu.items.length) {
+      return {
+        products: [],
+        branches: [INVENTORY_BRANCH],
+        cashiers: Array.isArray(cashierList) ? cashierList.slice() : [],
+        posConfig: {
+          allowedBranches: POS_BRANCHES.slice(),
+          categories: menu.categories || [],
+          items: menu.items || []
+        }
+      };
+    }
+    throw new Error('Server unreachable and no cached menu found');
+  }
+
+  async function fbGetActiveShift_(payload) {
+    const branch = String((payload && payload.branch) || POS_BRANCHES[0]).trim();
+    const rec = await fbGet_('shifts/' + fbBranchKey_(branch) + '/active');
+    if (rec && (rec.isOpen === true || String(rec.isOpen).toLowerCase() === 'true')) {
+      return {
+        isOpen: true,
+        shiftId: rec.shiftId || '',
+        branch: rec.branch || branch,
+        cashier: rec.cashier || '',
+        openedAt: rec.openedAt || '',
+        openingCash: Number(rec.openingCash) || 0
+      };
+    }
+    return { isOpen: false, branch: branch };
+  }
+
+  async function fbOpenPosShift_(payload) {
+    const branch = String((payload && payload.branch) || '').trim();
+    if (POS_BRANCHES.indexOf(branch) === -1) throw new Error('POS Shift শুধু BLVD.1 ও BLVD.2-তে খোলা যাবে');
+    const existing = await fbGetActiveShift_({ branch: branch });
+    if (existing.isOpen) return existing;
+    const nowStr = formatRiyadhDateTime_(new Date());
+    const digits = nowStr.replace(/[^0-9]/g, '');
+    const shift = {
+      isOpen: true,
+      shiftId: 'SHF-' + digits.slice(2, 8) + '-' + digits.slice(8, 14),
+      branch: branch,
+      cashier: String((payload && payload.cashier) || 'Cashier').trim(),
+      openedAt: nowStr,
+      openingCash: Number(payload && payload.openingCash) || 0
+    };
+    await fbPut_('shifts/' + fbBranchKey_(branch) + '/active', shift);
+    try {
+      await fbPut_('shift_logs/' + fbBranchKey_(branch) + '/' + encodeURIComponent(shift.shiftId), shift);
+    } catch (e) {}
+    return shift;
+  }
+
+  async function fbClosePosShift_(payload) {
+    const branch = String((payload && payload.branch) || POS_BRANCHES[0]).trim();
+    const existing = await fbGetActiveShift_({ branch: branch });
+    if (!existing.isOpen) throw new Error('কোনো খোলা Shift পাওয়া যায়নি');
+    const summary = Object.assign({}, (payload && payload.shiftSummary) || {}, {
+      shiftId: existing.shiftId || (payload && payload.shiftSummary && payload.shiftSummary.shiftId) || '',
+      branch: branch,
+      cashier: (payload && payload.cashier) || existing.cashier || '',
+      openedAt: existing.openedAt || '',
+      closedAt: formatRiyadhDateTime_(new Date()),
+      closingCash: Number(payload && payload.closingCash) || 0
+    });
+    await fbPut_('shifts/' + fbBranchKey_(branch) + '/active', { isOpen: false, branch: branch, closedAt: summary.closedAt });
+    try {
+      await fbPut_('shift_logs/' + fbBranchKey_(branch) + '/' + encodeURIComponent(summary.shiftId || ('SHF-' + Date.now())),
+        Object.assign({ status: 'Closed' }, summary));
+    } catch (e) {}
+    return summary;
+  }
+
+  function buildOrderItemsSummary_(items) {
+    return (Array.isArray(items) ? items : []).map(function(it) {
+      return String((it && it.name) || '').replace(/,/g, ' ').trim() + ' x' + (Number(it && it.qty) || 0);
+    }).join(', ');
+  }
+
+  async function fbCreatePosOrder_(payload) {
+    const p = payload || {};
+    const branch = String(p.branch || '').trim();
+    if (POS_BRANCHES.indexOf(branch) === -1) throw new Error('POS Order শুধু BLVD.1 ও BLVD.2-এ অনুমোদিত');
+    const items = Array.isArray(p.items) ? p.items : [];
+    if (!items.length) throw new Error('কার্টে কোনো আইটেম নেই');
+    const orderId = String(p.orderId || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 64) || ('ORD-' + Date.now());
+    const path = 'pos_orders/' + fbBranchKey_(branch) + '/' + encodeURIComponent(orderId);
+    const existing = await fbGet_(path).catch(function() { return null; });
+    if (existing && existing.savedVia === 'firebase-fallback') {
+      return { orderId: orderId, branch: branch, total: Number(p.total) || 0, duplicate: true };
+    }
+
+    const now = new Date();
+    const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(p.date || '')) ? String(p.date) : getLocalDateIso(now);
+    const record = Object.assign({}, existing || {}, p, {
+      orderId: orderId,
+      branch: branch,
+      date: dateStr,
+      timestamp: formatRiyadhDateTime_(now),
+      isoTimestamp: buildIsoTimestampForReceipt(dateStr, now),
+      time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      cashier: String(p.cashier || 'Cashier').trim(),
+      paymentMethod: String(p.paymentMethod || 'Cash').trim(),
+      itemsSummary: buildOrderItemsSummary_(items),
+      discount: Number(p.discount) || 0,
+      total: Number(p.total) || 0,
+      splitCash: Number(p.splitCash) || 0,
+      status: 'Completed',
+      savedVia: 'firebase-fallback'
+    });
+    await fbPut_(path, record);
+    enqueuePendingAction('createPosOrder', p, 'Order ' + orderId);
+    return { orderId: orderId, branch: branch, total: Number(p.total) || 0 };
+  }
+
+  function findMenuItemCategory_(name) {
+    const key = String(name || '').trim().toLowerCase();
+    const items = (posConfig && Array.isArray(posConfig.items)) ? posConfig.items : [];
+    for (let i = 0; i < items.length; i++) {
+      const itName = String(items[i].name || items[i].itemName || '').trim().toLowerCase();
+      if (itName === key) return String(items[i].category || 'General');
+    }
+    return 'General';
+  }
+
+  function normalizeFbOrderRecord_(rec, branchKey, orderIdKey) {
+    if (!rec || typeof rec !== 'object') return null;
+    const orderId = String(rec.orderId || orderIdKey || '').trim();
+    const branch = String(rec.branch || fbBranchFromKey_(branchKey) || '').trim();
+    if (!orderId || POS_BRANCHES.indexOf(branch) === -1) return null;
+    const items = (Array.isArray(rec.items) ? rec.items : []).filter(function(it) { return it && typeof it === 'object'; });
+    const isoTs = String(rec.isoTimestamp || '').trim();
+    const dateStr = String(rec.date || '').trim() || (isoTs ? isoTs.slice(0, 10) : getLocalDateIso());
+    let timestamp = String(rec.timestamp || '').trim();
+    if (!timestamp) {
+      const d = isoTs ? new Date(isoTs) : null;
+      timestamp = (d && !isNaN(d.getTime()))
+        ? formatRiyadhDateTime_(d)
+        : (dateStr + ' ' + (String(rec.time || '').trim() || '00:00:00'));
+    }
+    return {
+      orderId: orderId,
+      timestamp: timestamp,
+      isoTimestamp: isoTs || timestamp.replace(' ', 'T') + '+03:00',
+      time: String(rec.time || '').trim(),
+      date: dateStr,
+      branch: branch,
+      orderType: String(rec.orderType || 'Takeaway'),
+      paymentMethod: String(rec.paymentMethod || 'Cash').trim(),
+      itemsSummary: String(rec.itemsSummary || '').trim() || buildOrderItemsSummary_(items),
+      discount: Number(rec.discount) || 0,
+      cashier: String(rec.cashier || '').trim(),
+      total: Math.max(0, Number(rec.total) || 0),
+      status: String(rec.status || 'Completed').trim() || 'Completed',
+      splitCash: Math.max(0, Number(rec.splitCash) || 0),
+      customerNote: String(rec.customerNote || ''),
+      carInfo: String(rec.carInfo || ''),
+      items: items.map(function(it) {
+        const qty = Number(it.qty) || 0;
+        const price = Number(it.price) || 0;
+        const total = it.total !== undefined ? (Number(it.total) || 0) : Number((price * qty).toFixed(2));
+        return { name: String(it.name || 'Item').trim(), nameAr: it.nameAr || '', qty: qty, price: price, total: total };
+      })
+    };
+  }
+
+  async function fbGetPosSalesReport_(payload) {
+    const filterDate = String((payload && payload.date) || '').trim();
+    const filterBranch = String((payload && payload.branch) || 'ALL').trim();
+    const tree = await fbGet_('pos_orders');
+    const orders = [];
+    const seen = {};
+    if (tree && typeof tree === 'object') {
+      Object.keys(tree).forEach(function(brKey) {
+        const brNode = tree[brKey];
+        if (!brNode || typeof brNode !== 'object') return;
+        Object.keys(brNode).forEach(function(ordKey) {
+          const o = normalizeFbOrderRecord_(brNode[ordKey], brKey, ordKey);
+          if (!o || seen[o.orderId]) return;
+          seen[o.orderId] = true;
+          if (filterDate && String(o.date || '') !== filterDate) return;
+          if (filterBranch !== 'ALL' && String(o.branch || '').toUpperCase() !== filterBranch.toUpperCase()) return;
+          orders.push(o);
+        });
+      });
+    }
+    orders.sort(function(a, b) { return String(a.timestamp || '').localeCompare(String(b.timestamp || '')); });
+    orders.reverse();
+
+    let totalSales = 0, cashTotal = 0, cardTotal = 0, completedCount = 0, returnedCount = 0;
+    const itemAgg = {};
+    orders.forEach(function(o) {
+      if (isReturnedStatus(o.status)) { returnedCount++; return; }
+      completedCount++;
+      const tot = Math.max(0, Number(o.total) || 0);
+      totalSales += tot;
+      const pmLow = String(o.paymentMethod || 'Cash').trim().toLowerCase();
+      if (pmLow === 'cash') cashTotal += tot;
+      else if (pmLow.indexOf('split') === 0) {
+        const sc = Math.max(0, Number(o.splitCash) || 0);
+        cashTotal += sc;
+        cardTotal += Math.max(0, tot - sc);
+      } else cardTotal += tot;
+      (o.items || []).forEach(function(it) {
+        const n = String(it.name || '').trim() || 'Item';
+        const q = Number(it.qty) || 0;
+        const rev = Number(it.total !== undefined ? it.total : ((Number(it.price) || 0) * q)) || 0;
+        if (!itemAgg[n]) itemAgg[n] = { name: n, category: findMenuItemCategory_(n), qty: 0, revenue: 0 };
+        itemAgg[n].qty += q;
+        itemAgg[n].revenue = Number((itemAgg[n].revenue + rev).toFixed(2));
+      });
+    });
+
+    return {
+      summary: {
+        totalSales: Number(totalSales.toFixed(2)),
+        cashTotal: Number(cashTotal.toFixed(2)),
+        cardTotal: Number(cardTotal.toFixed(2)),
+        completedCount: completedCount,
+        returnedCount: returnedCount
+      },
+      itemSummary: Object.keys(itemAgg).map(function(k) {
+        return {
+          name: itemAgg[k].name,
+          category: itemAgg[k].category,
+          qty: itemAgg[k].qty,
+          revenue: Number(itemAgg[k].revenue.toFixed(2))
+        };
+      }),
+      orders: orders
+    };
+  }
+
+  const HC_FIREBASE_FALLBACK = {
+    getAppConfig: fbGetAppConfig_,
+    verifyCashierLogin: fbVerifyCashierLogin_,
+    getActiveShift: fbGetActiveShift_,
+    openPosShift: fbOpenPosShift_,
+    closePosShift: fbClosePosShift_,
+    createPosOrder: fbCreatePosOrder_,
+    getPosSalesReport: fbGetPosSalesReport_
+  };
 
   /* ------------------------- IMAGE / ARABIC MAPS ------------------------- */
   function isValidImageSrc(src) {
@@ -2084,7 +2432,7 @@
     for (let i = 0; i < q.length; i++) {
       const item = q[i];
       try {
-        await callGasApiWithRetry(item.action, item.payload || {}, 1);
+        await callGasApiWithRetry(item.action, item.payload || {}, 1, { allowFallback: false });
       } catch (e) {
         remaining.push(item);
       }
@@ -5026,7 +5374,7 @@
 
   async function pushOrderToFirebase(orderPayload) {
     const orderId = encodeURIComponent(orderPayload.orderId || ("ORD-" + Date.now()));
-    const branch = encodeURIComponent(orderPayload.branch || "BLVD.1");
+    const branch = fbBranchKey_(orderPayload.branch || "BLVD.1");
     const url = `${FIREBASE_DB_URL}/pos_orders/${branch}/${orderId}.json`;
 
     const res = await fetch(url, {
@@ -5042,7 +5390,7 @@
   }
 
   async function syncShiftToFirebase(branch, shiftData) {
-    const safeBranch = encodeURIComponent(branch || "BLVD.1");
+    const safeBranch = fbBranchKey_(branch || "BLVD.1");
     const url = `${FIREBASE_DB_URL}/shifts/${safeBranch}/active.json`;
     const res = await fetch(url, {
       method: "PUT",
