@@ -1571,10 +1571,38 @@
     }).catch(function() {});
   }
 
+  function fbCashierKey_(name) {
+    return String(name || '').trim().toLowerCase().replace(/[.#$\[\]\/]/g, '_');
+  }
+
+  async function fbGetCashiersNode_() {
+    try {
+      const node = await fbGet_('cashiers');
+      return (node && typeof node === 'object') ? node : {};
+    } catch (e) { return {}; }
+  }
+
+  async function fbListCashiers_() {
+    const node = await fbGetCashiersNode_();
+    return Object.keys(node).map(function(k) {
+      const c = node[k] || {};
+      const name = String(c.name || '').trim();
+      if (!name) return null;
+      return { id: c.id || name, name: name, role: c.role || 'Cashier', status: c.status || 'Active', defaultBranch: c.defaultBranch || '' };
+    }).filter(Boolean);
+  }
+
   async function fbVerifyCashierLogin_(payload) {
     const name = String((payload && payload.name) || '').trim();
     const pin = String((payload && payload.pin) || '').trim();
     if (!pin) throw new Error('PIN আবশ্যক');
+    const inputHash = await hashCashierPin_(name, pin);
+    const fbNode = await fbGetCashiersNode_();
+    const fbCashier = fbNode[fbCashierKey_(name)];
+    if (fbCashier) {
+      if (String(fbCashier.pinHash || '') !== inputHash) throw new Error('ভুল নাম বা PIN');
+      return { id: fbCashier.id || fbCashier.name, name: fbCashier.name || name, role: fbCashier.role || 'Cashier', status: 'Active' };
+    }
     const list = getEffectiveCashierList();
     const match = list.filter(function(c) {
       return String((c && c.name) || '').trim().toLowerCase() === name.toLowerCase();
@@ -1582,7 +1610,6 @@
     if (!match) throw new Error('ভুল নাম বা PIN');
     const creds = readStorageJson_(localStorage, HC_CASHIER_CREDS_KEY, {}) || {};
     const storedHash = creds[name.toLowerCase()];
-    const inputHash = await hashCashierPin_(name, pin);
     if (storedHash && storedHash !== inputHash) throw new Error('ভুল নাম বা PIN');
     if (!storedHash) {
       creds[name.toLowerCase()] = inputHash;
@@ -1591,24 +1618,70 @@
     return { id: match.id || match.name, name: match.name, role: match.role || 'Cashier', status: 'Active' };
   }
 
+  async function fbUpsertCashierAccount_(payload) {
+    const p = payload || {};
+    const name = String(p.name || '').trim();
+    const pin = String(p.pin || '').trim();
+    const role = String(p.role || 'Cashier').trim() || 'Cashier';
+    if (!name || !pin) throw new Error('নাম ও PIN আবশ্যক');
+    const key = fbCashierKey_(name);
+    const node = await fbGetCashiersNode_();
+    const existing = node[key] || null;
+    let id = (existing && existing.id) || '';
+    if (!id) {
+      let maxNum = 0;
+      const list = await fbListCashiers_();
+      list.forEach(function(c) {
+        const mm = String(c.id || '').match(/^CSH-(\d+)$/i);
+        if (mm) maxNum = Math.max(maxNum, Number(mm[1]));
+      });
+      id = 'CSH-' + (maxNum + 1);
+    }
+    const pinHash = await hashCashierPin_(name, pin);
+    await fbPut_('cashiers/' + encodeURIComponent(key), {
+      id: id,
+      name: name,
+      role: role,
+      status: 'Active',
+      pinHash: pinHash,
+      defaultBranch: (existing && existing.defaultBranch) || getDefaultBranchForCashier(name) || ''
+    });
+    const creds = readStorageJson_(localStorage, HC_CASHIER_CREDS_KEY, {}) || {};
+    creds[name.toLowerCase()] = pinHash;
+    writeStorageJson_(localStorage, HC_CASHIER_CREDS_KEY, creds);
+    enqueuePendingAction('upsertCashierAccount', p, 'Cashier ' + name);
+    return await fbListCashiers_();
+  }
+
   async function fbGetAppConfig_(payload) {
     const cached = readCache(CACHE_KEYS.APP_CFG);
-    if (cached) return cached;
-    const menu = loadCachedMenuState_(getActivePosBranch(), urlBranchParam) ||
-      loadCachedMenuState_(posLockedBranch, urlBranchParam);
-    if (menu && Array.isArray(menu.items) && menu.items.length) {
-      return {
-        products: [],
-        branches: [INVENTORY_BRANCH],
-        cashiers: Array.isArray(cashierList) ? cashierList.slice() : [],
-        posConfig: {
-          allowedBranches: POS_BRANCHES.slice(),
-          categories: menu.categories || [],
-          items: menu.items || []
-        }
-      };
+    let cfg = cached || null;
+    if (!cfg) {
+      const menu = loadCachedMenuState_(getActivePosBranch(), urlBranchParam) ||
+        loadCachedMenuState_(posLockedBranch, urlBranchParam);
+      if (menu && Array.isArray(menu.items) && menu.items.length) {
+        cfg = {
+          products: [],
+          branches: [INVENTORY_BRANCH],
+          cashiers: Array.isArray(cashierList) ? cashierList.slice() : [],
+          posConfig: {
+            allowedBranches: POS_BRANCHES.slice(),
+            categories: menu.categories || [],
+            items: menu.items || []
+          }
+        };
+      }
     }
-    throw new Error('Server unreachable and no cached menu found');
+    if (!cfg) throw new Error('Server unreachable and no cached menu found');
+    try {
+      const fbMenu = await fbGet_('menu_config');
+      if (fbMenu && Array.isArray(fbMenu.items) && fbMenu.items.length) {
+        cfg = Object.assign({}, cfg, { posConfig: Object.assign({}, cfg.posConfig || {}, fbMenu) });
+      }
+      const fbCashiers = await fbListCashiers_();
+      if (fbCashiers.length) cfg = Object.assign({}, cfg, { cashiers: fbCashiers });
+    } catch (e) {}
+    return cfg;
   }
 
   async function fbGetActiveShift_(payload) {
@@ -1829,14 +1902,160 @@
     };
   }
 
+  async function fbProcessPosOrderReturn_(payload) {
+    const p = payload || {};
+    const orderId = String(p.orderId || '').trim();
+    if (!orderId) throw new Error('Order ID আবশ্যক');
+    const tree = await fbGet_('pos_orders');
+    let branchKey = '', rec = null;
+    if (tree && typeof tree === 'object') {
+      Object.keys(tree).forEach(function(bk) {
+        const node = tree[bk];
+        if (node && typeof node === 'object' && node[orderId]) { branchKey = bk; rec = node[orderId]; }
+      });
+    }
+    if (!rec) throw new Error('Order ID পাওয়া যায়নি');
+    if (isReturnedStatus(rec.status)) throw new Error('এই অর্ডারটি ইতিমধ্যেই Returned অবস্থায় আছে');
+    const isPartial = Boolean(p.partial) || String(p.returnType || '').toLowerCase() === 'partial';
+    const reason = String(p.reason || 'Customer Return').trim();
+    const refundMethod = String(p.refundMethod || p.returnMethod || rec.paymentMethod || 'Cash').trim();
+    const refundAmount = Number(p.refundAmount) || Number(rec.total) || 0;
+    const next = Object.assign({}, rec, {
+      status: isPartial ? 'Partially Returned' : 'Returned',
+      refundMethod: refundMethod,
+      refundAmount: refundAmount,
+      returnReason: reason,
+      refundedAt: formatRiyadhDateTime_(new Date())
+    });
+    if (isPartial && Array.isArray(p.returnItems) && p.returnItems.length && Array.isArray(rec.items)) {
+      next.items = rec.items.map(function(it) {
+        const ret = p.returnItems.filter(function(r) {
+          return String(r.name || '').trim().toLowerCase() === String(it.name || '').trim().toLowerCase();
+        })[0];
+        const qtyRet = Math.min(Number(it.qty || 0), Number(it.returnedQty || 0) + Number((ret && ret.qty) || 0));
+        return Object.assign({}, it, { returnedQty: qtyRet });
+      });
+    }
+    await fbPut_('pos_orders/' + branchKey + '/' + encodeURIComponent(orderId), next);
+    enqueuePendingAction('processPosOrderReturn', p, 'Return ' + orderId);
+    return { orderId: orderId, status: next.status, refundMethod: refundMethod, total: refundAmount, reason: reason };
+  }
+
+  async function fbSavePosMenuItem_(payload) {
+    const p = payload || {};
+    const name = String(p.name || '').trim();
+    if (!name) throw new Error('Item name required');
+    const price = Number(p.price) || 0;
+    const category = String(p.category || '').trim() || 'General';
+    const items = ((posConfig && Array.isArray(posConfig.items)) ? posConfig.items : []).map(function(it) {
+      return Object.assign({}, it);
+    });
+    const idVal = String(p.id || '').trim();
+    let target = null;
+    for (let i = 0; i < items.length; i++) {
+      const sameId = idVal && String(items[i].id || items[i].itemId || '') === idVal;
+      const sameName = String(items[i].name || items[i].itemName || '').trim().toLowerCase() === name.toLowerCase();
+      if (sameId || (!idVal && sameName)) { target = items[i]; break; }
+    }
+    const recipe = Array.isArray(p.recipe) ? p.recipe : [];
+    if (target) {
+      target.name = name;
+      target.category = category;
+      target.price = price;
+      if (p.nameAr !== undefined) target.nameAr = String(p.nameAr || '');
+      if (p.image !== undefined) target.image = String(p.image || '');
+      if (recipe.length) target.recipe = recipe;
+    } else {
+      target = {
+        id: 'ITM-' + Date.now(),
+        name: name,
+        category: category,
+        price: price,
+        nameAr: String(p.nameAr || ''),
+        image: String(p.image || ''),
+        recipe: recipe
+      };
+      items.push(target);
+    }
+    const cats = (posConfig && Array.isArray(posConfig.categories)) ? posConfig.categories.slice() : [];
+    if (category && cats.indexOf(category) === -1) cats.push(category);
+    const nextCfg = {
+      allowedBranches: (posConfig && Array.isArray(posConfig.allowedBranches) && posConfig.allowedBranches.length)
+        ? posConfig.allowedBranches
+        : POS_BRANCHES.slice(),
+      categories: cats,
+      items: items
+    };
+    try { await fbPut_('menu_config', nextCfg); } catch (e) {}
+    enqueuePendingAction('savePosMenuItem', p, 'Menu ' + name);
+    return nextCfg;
+  }
+
+  async function fbGetRecentData_() {
+    const node = await fbGet_('inventory_log');
+    if (!node || typeof node !== 'object') return [];
+    const rows = Object.keys(node).map(function(k) {
+      const r = node[k] || {};
+      return {
+        date: r.date || '',
+        branch: r.branch || INVENTORY_BRANCH,
+        product: r.product || '',
+        type: r.type || '',
+        qty: Number(r.qty) || 0,
+        unit: r.unit || 'Pcs',
+        category: r.category || 'Food',
+        createdAt: r.createdAt || ''
+      };
+    });
+    rows.sort(function(a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+    return rows.slice(0, 20);
+  }
+
+  async function fbSaveInventoryData_(payload) {
+    const p = Object.assign({}, payload || {});
+    p.createdAt = new Date().toISOString();
+    await fbPut_('inventory_log/' + encodeURIComponent('ENT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)), p);
+    enqueuePendingAction('saveInventoryData', p, 'Entry ' + (p.product || ''));
+    return { ok: true };
+  }
+
+  async function fbCreateStockWaste_(payload) {
+    const p = Object.assign({}, payload || {});
+    const wasteId = String(p.wasteId || ('WST-' + Date.now()));
+    await fbPut_('stock_waste/' + encodeURIComponent(wasteId), p);
+    enqueuePendingAction('createStockWaste', p, 'Waste ' + wasteId);
+    return { wasteId: wasteId };
+  }
+
+  async function fbGetDashboardData_() {
+    const cached = readCache(CACHE_KEYS.DASH_STOCK);
+    if (cached) return cached;
+    return [];
+  }
+
+  async function fbGetRecipeBom_() {
+    return {
+      bomById: (SHEET_RECIPE_BOM && SHEET_RECIPE_BOM.bomById) || {},
+      bomByName: (SHEET_RECIPE_BOM && SHEET_RECIPE_BOM.bomByName) || {}
+    };
+  }
+
   const HC_FIREBASE_FALLBACK = {
     getAppConfig: fbGetAppConfig_,
     verifyCashierLogin: fbVerifyCashierLogin_,
+    upsertCashierAccount: fbUpsertCashierAccount_,
     getActiveShift: fbGetActiveShift_,
     openPosShift: fbOpenPosShift_,
     closePosShift: fbClosePosShift_,
     createPosOrder: fbCreatePosOrder_,
-    getPosSalesReport: fbGetPosSalesReport_
+    getPosSalesReport: fbGetPosSalesReport_,
+    processPosOrderReturn: fbProcessPosOrderReturn_,
+    savePosMenuItem: fbSavePosMenuItem_,
+    getRecentData: fbGetRecentData_,
+    saveInventoryData: fbSaveInventoryData_,
+    createStockWaste: fbCreateStockWaste_,
+    getDashboardData: fbGetDashboardData_,
+    getRecipeBom: fbGetRecipeBom_
   };
 
   /* ------------------------- IMAGE / ARABIC MAPS ------------------------- */
@@ -2440,7 +2659,7 @@
     savePendingQueue(remaining);
     renderPendingQueueBanner();
     if (remaining.length) {
-      setBgBadge('error', '⚠️ ' + remaining.length + ' pending failed');
+      setBgBadge('saved', '⏳ ' + remaining.length + ' pending — will sync when server is back');
     } else {
       clearSalesReportCaches();
       setBgBadge('saved', 'Pending Synced ✓');
@@ -5327,6 +5546,7 @@
 
     refreshRecipeBomFromSheet(false);
     loadData(true);
+    setBgBadge('saved', 'Ready ✓');
   }
 
   /* ------------------------- BOOT ------------------------- */

@@ -116,7 +116,7 @@ async function flushPendingQueue() {
     savePendingQueue(remaining);
     renderPendingQueueBanner();
     if (remaining.length) {
-      setBgBadge('error', '⚠️ ' + remaining.length + ' pending failed');
+      setBgBadge('saved', '⏳ ' + remaining.length + ' pending — will sync when server is back');
     } else {
       clearSalesReportCaches();
       setBgBadge('saved', 'Pending Synced ✓');
