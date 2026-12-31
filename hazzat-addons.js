@@ -110,13 +110,13 @@ async function flushPendingQueue() {
     var remaining = [];
     for (var i = 0; i < q.length; i++) {
       var item = q[i];
-      try { await callGasApiWithRetry(item.action, item.payload || {}, 1); }
+      try { await callGasApiWithRetry(item.action, item.payload || {}, 1, { allowFallback: false }); }
       catch (e) { remaining.push(item); }
     }
     savePendingQueue(remaining);
     renderPendingQueueBanner();
     if (remaining.length) {
-      setBgBadge('error', '⚠️ ' + remaining.length + ' pending failed');
+      setBgBadge('saved', '⏳ ' + remaining.length + ' pending — will sync when server is back');
     } else {
       clearSalesReportCaches();
       setBgBadge('saved', 'Pending Synced ✓');
