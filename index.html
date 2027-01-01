@@ -1672,16 +1672,38 @@
         };
       }
     }
-    if (!cfg) throw new Error('Server unreachable and no cached menu found');
-    try {
-      const fbMenu = await fbGet_('menu_config');
-      if (fbMenu && Array.isArray(fbMenu.items) && fbMenu.items.length) {
-        cfg = Object.assign({}, cfg, { posConfig: Object.assign({}, cfg.posConfig || {}, fbMenu) });
+    let fbCfg = null;
+    try { fbCfg = await fbFetchAppConfigFromFirebase_(); } catch (e) { fbCfg = null; }
+    if (!cfg && fbCfg) cfg = fbCfg;
+    else if (cfg && fbCfg) {
+      if (fbCfg.posConfig.items.length) {
+        cfg = Object.assign({}, cfg, { posConfig: Object.assign({}, cfg.posConfig || {}, fbCfg.posConfig) });
       }
-      const fbCashiers = await fbListCashiers_();
-      if (fbCashiers.length) cfg = Object.assign({}, cfg, { cashiers: fbCashiers });
-    } catch (e) {}
+      if (fbCfg.cashiers.length) cfg = Object.assign({}, cfg, { cashiers: fbCfg.cashiers });
+      if (fbCfg.products.length && !(Array.isArray(cfg.products) && cfg.products.length)) {
+        cfg = Object.assign({}, cfg, { products: fbCfg.products });
+      }
+    }
+    if (!cfg) throw new Error('Server unreachable and no cached menu found');
     return cfg;
+  }
+
+  async function fbFetchAppConfigFromFirebase_() {
+    const fbMenu = await fbGet_('menu_config').catch(function() { return null; });
+    if (!fbMenu || !Array.isArray(fbMenu.items) || !fbMenu.items.length) return null;
+    const fbApp = await fbGet_('app_config').catch(function() { return null; });
+    const fbCashiers = await fbListCashiers_().catch(function() { return []; });
+    return {
+      products: (fbApp && Array.isArray(fbApp.products)) ? fbApp.products : [],
+      branches: (fbApp && Array.isArray(fbApp.branches) && fbApp.branches.length) ? fbApp.branches : [INVENTORY_BRANCH],
+      defaultBranches: (fbApp && Array.isArray(fbApp.defaultBranches) && fbApp.defaultBranches.length) ? fbApp.defaultBranches : POS_BRANCHES.slice(),
+      cashiers: fbCashiers,
+      posConfig: {
+        allowedBranches: (Array.isArray(fbMenu.allowedBranches) && fbMenu.allowedBranches.length) ? fbMenu.allowedBranches : POS_BRANCHES.slice(),
+        categories: Array.isArray(fbMenu.categories) ? fbMenu.categories : [],
+        items: fbMenu.items
+      }
+    };
   }
 
   async function fbGetActiveShift_(payload) {
@@ -2030,6 +2052,10 @@
   async function fbGetDashboardData_() {
     const cached = readCache(CACHE_KEYS.DASH_STOCK);
     if (cached) return cached;
+    try {
+      const snap = await fbGet_('stock_snapshot');
+      if (Array.isArray(snap) && snap.length) return snap;
+    } catch (e) {}
     return [];
   }
 
